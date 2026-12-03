@@ -10,10 +10,10 @@
 +  property bool barPeek: false
 +  property string peekScreen: ""   // "" = every screen
 +  readonly property bool barHidden: barOff && !barPeek
+   readonly property bool sessionLocked: !!(root.shell && root.shell.sessionLocked)
    property string home: Quickshell.env("HOME")
    property string stateHome: home + "/.local/state"
-   property string omarchyConfigDir: home + "/.config/omarchy"
-@@ -1629,6 +1633,8 @@
+@@ -1782,6 +1786,8 @@
      onTriggered: if (!root.targetTooltipHovered(root.tooltipTarget)) root.hideTooltip(root.tooltipTarget)
    }
  
@@ -22,7 +22,7 @@
    // Presence of the `bar-off` flag = bar hidden. Watching the parent toggles
    // directory because FileView can't observe a file that doesn't exist yet,
    // and the flag is created/removed by `omarchy-toggle-bar`.
-@@ -1636,7 +1642,7 @@
+@@ -1789,7 +1795,7 @@
      id: barHiddenProbe
      running: true
      command: ["bash", "-c", "[[ -f $HOME/.local/state/omarchy/toggles/bar-off ]] && echo yes || echo no"]
@@ -31,30 +31,30 @@
    }
    FileView {
      path: root.home + "/.local/state/omarchy/toggles"
-@@ -1723,7 +1729,7 @@
-     visible: !remapGuard.remapping && (cutoutWaitOver || !cutoutPending)
-     // An explicit zone instead of Auto: the reserved area stays the strip's
-     // thickness though the window spans its screen.
+@@ -1958,7 +1964,7 @@
+     visible: cutoutWaitOver || !cutoutPending
+     // An explicit zone instead of Auto, so it moves with the surface's
+     // thickness in the same commit (settle below).
 -    exclusionMode: root.barHidden ? ExclusionMode.Ignore : ExclusionMode.Normal
 +    exclusionMode: root.barOff ? ExclusionMode.Ignore : ExclusionMode.Normal
-     exclusiveZone: thickness
+     exclusiveZone: surfaceThickness
  
-     // While this window's widget or bar-move drag is live, the whole surface
-@@ -1746,12 +1752,13 @@
-     // Parked by the whole surface, which spans its screen, so none of it
-     // stays on screen: not the strip, however thick a notch floor makes it,
-     // nor the clear rest that a drag takes input on.
+     // sameWindow, not identity: the drag records the QsWindow interface of
+@@ -1968,12 +1974,13 @@
+ 
+     // Parked by its whole thickness, so none of it stays on screen however
+     // thick a notch floor makes it.
 +    readonly property bool parked: root.barOff && !(root.barPeek && (root.peekScreen === "" || root.peekScreen === screen.name))   // benjy
-     readonly property real parkDistance: root.vertical ? implicitWidth : implicitHeight
+     // qmllint disable unresolved-type
      margins {
--      top: root.barHidden && root.position === "top" ? -barWindow.parkDistance : 0
--      bottom: root.barHidden && root.position === "bottom" ? -barWindow.parkDistance : 0
--      left: root.barHidden && root.position === "left" ? -barWindow.parkDistance : 0
--      right: root.barHidden && root.position === "right" ? -barWindow.parkDistance : 0
-+      top: barWindow.parked && root.position === "top" ? -barWindow.parkDistance : 0
-+      bottom: barWindow.parked && root.position === "bottom" ? -barWindow.parkDistance : 0
-+      left: barWindow.parked && root.position === "left" ? -barWindow.parkDistance : 0
-+      right: barWindow.parked && root.position === "right" ? -barWindow.parkDistance : 0
+-      top: root.barHidden && barWindow.surfaceEdge === "top" ? -barWindow.surfaceThickness : 0
+-      bottom: root.barHidden && barWindow.surfaceEdge === "bottom" ? -barWindow.surfaceThickness : 0
+-      left: root.barHidden && barWindow.surfaceEdge === "left" ? -barWindow.surfaceThickness : 0
+-      right: root.barHidden && barWindow.surfaceEdge === "right" ? -barWindow.surfaceThickness : 0
++      top: barWindow.parked && barWindow.surfaceEdge === "top" ? -barWindow.surfaceThickness : 0
++      bottom: barWindow.parked && barWindow.surfaceEdge === "bottom" ? -barWindow.surfaceThickness : 0
++      left: barWindow.parked && barWindow.surfaceEdge === "left" ? -barWindow.surfaceThickness : 0
++      right: barWindow.parked && barWindow.surfaceEdge === "right" ? -barWindow.surfaceThickness : 0
      }
+     // qmllint enable unresolved-type
  
-     anchors {

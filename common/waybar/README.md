@@ -19,17 +19,17 @@ screen.
 
 ## Files
 
-| File                    | Purpose                                                     |
-| ----------------------- | ----------------------------------------------------------- |
-| `config.jsonc`          | Modules and layout                                          |
-| `style.css`             | Background toggle (black or blur), dimmed offline modules   |
-| `hypr.lua`              | Hyprland side: Super peek binds, blur rule and autostart    |
-| `scripts/peek.sh`       | `show` / `hide` on Super; `watch` for hover and top edge    |
-| `scripts/workspaces.sh` | Workspace text from the Hyprland socket; `cycle N`          |
-| `scripts/tailscale.sh`  | Tailscale status as JSON; `menu` and `toggle` on click      |
-| `scripts/menu.sh`       | fuzzel styled like the bar, opened under the clicked module |
-| `scripts/wifi.sh`       | fuzzel menu over `nmcli`                                    |
-| `scripts/bluetooth.sh`  | fuzzel menu over `bluetoothctl`: power, scan, pair, join    |
+| File                    | Purpose                                                      |
+| ----------------------- | ------------------------------------------------------------ |
+| `config.jsonc`          | Modules and layout                                           |
+| `style.css`             | Background toggle (black or blur), dimmed offline modules    |
+| `hypr.lua`              | Hyprland side: Super peek binds, blur rule and autostart     |
+| `scripts/peek.sh`       | `show` / `hide` on Super; `watch` for hover and top edge     |
+| `scripts/workspaces.sh` | Workspace text from the Hyprland socket; `cycle N`           |
+| `scripts/tailscale.sh`  | Tailscale status as JSON; `menu` and `toggle` on click       |
+| `scripts/menu.sh`       | Omarchy-style fuzzel menus under the clicked module; closing |
+| `scripts/wifi.sh`       | fuzzel menu over `nmcli`                                     |
+| `scripts/bluetooth.sh`  | fuzzel menu over `bluetoothctl`: power, scan, pair, join     |
 
 The dotfiles link this directory to `~/.config/waybar/` on every profile.
 
@@ -94,15 +94,26 @@ notification, so the bar still shows (unstyled) until the error is fixed; run
 ## Menus
 
 The Wi-Fi, Bluetooth and Tailscale menus all go through `scripts/menu.sh`:
-fuzzel in dmenu mode, styled like the bar (JetBrainsMono, `#e0e0e0` on black,
-a 1 px `#333333` border, square corners) and see-through with blur when
-`style.css` uses the blur background (layer rule for the `waybar-menu`
-namespace in `hypr.lua`). It ignores `~/.config/fuzzel`, so app launcher
-themes don't change it. The menu opens just below the bar, centred on where
-the cursor was at the click (`hyprctl cursorpos`), on that monitor and kept
-on screen, and is as wide as its longest entry (24 to 60 characters). While a
-menu is open the bar stays shown; it hides once the menu closes with the
-cursor off the bar.
+fuzzel in dmenu mode, in the look of Omarchy's bar popups.
+
+- **Look:** colours from the current Omarchy theme
+  (`~/.local/state/omarchy/current/theme/colors.toml`; black and grey without
+  Omarchy): theme background, a 1 px accent border, the selected row tinted
+  with the foreground and its text in the accent colour. 28 px rows, 14 px
+  padding, a 12 px font, a header row (icon, title and state, such as
+  `Wi-Fi · <network>`) and a search field, like an Omarchy panel. Corners
+  follow Hyprland's `decoration:rounding`. The background is see-through with
+  blur (layer rule for the `waybar-menu` namespace in `hypr.lua`) when
+  `style.css` uses the blur background. It ignores `~/.config/fuzzel`.
+- **Placement:** just below the bar, centred on where the cursor was at the
+  click (`hyprctl cursorpos`), on that monitor and kept on screen, as wide as
+  its longest entry (28 to 64 characters).
+- **Closing:** a click outside the menu closes it (a non-consuming click bind
+  in `hypr.lua` runs `menu.sh --click`, only while a menu is open). Clicking
+  another module closes the open menu and opens that module's; clicking the
+  same module again only closes it (`menu.sh --claim`). Esc closes it too.
+- **The bar** stays shown while a menu is open, and hides once the menu
+  closes with the cursor off the bar.
 
 ## Tailscale
 

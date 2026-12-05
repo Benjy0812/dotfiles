@@ -244,7 +244,7 @@ check "peek hides the bar once the menu closes with the cursor off it" bar USR2
 rm -f "$XDG_RUNTIME_DIR/waybar-peek.menu"
 unset WAYBAR_PEEK_SIGNAL WAYBAR_PEEK_FULLSCREEN WAYBAR_PEEK_MAX WAYBAR_PEEK_ZONE
 # menu.sh placement: fuzzel stubbed to print its placement arguments. Short
-# entries give the 24-column minimum: 24 * 8 + 2 * 14 + 2 = 222 px wide.
+# entries give the 28-column minimum: 28 * 7.2 (whole px) + 2 * 14 + 2 = 231 px wide.
 cat >"$T/fz" <<'SH'
 #!/bin/sh
 while [ $# -gt 0 ]; do
@@ -258,10 +258,51 @@ menu_at() { # cursor-x -> "output x-margin y-margin"
     WAYBAR_MENU_MONITORS='[{"name":"L","x":-1920,"y":0,"width":1920,"height":1080,"scale":1,"transform":0},{"name":"R","x":0,"y":0,"width":2560,"height":1440,"scale":1,"transform":0}]' \
     "$WB/menu.sh" --index | sed 's/ $//'
 }
-check "menu opens centred under the clicked spot" test "$(menu_at 1280)" == "R 1169 28"
-check "menu near the right edge stays on screen" test "$(menu_at 2550)" == "R 2334 28"
-check "menu opens on the clicked monitor, kept on it" test "$(menu_at -1910)" == "L 4 28"
-check "menu mid-way on a monitor left of the origin" test "$(menu_at -960)" == "L 849 28"
+check "menu opens centred under the clicked spot" test "$(menu_at 1280)" == "R 1164 30"
+check "menu near the right edge stays on screen" test "$(menu_at 2550)" == "R 2325 30"
+check "menu opens on the clicked monitor, kept on it" test "$(menu_at -1910)" == "L 4 30"
+check "menu mid-way on a monitor left of the origin" test "$(menu_at -960)" == "L 844 30"
+# Open and close: a menu held open by a fuzzel stub that waits.
+printf '#!/bin/sh\nexec sleep 30\n' >"$T/fzwait"
+chmod +x "$T/fzwait"
+menu_open() { # id: open a menu in the background, return once it is open
+  echo a | WAYBAR_MENU_FUZZEL="$T/fzwait" WAYBAR_MENU_CURSOR=null "$WB/menu.sh" --id "$1" >/dev/null &
+  menu_pid=$!
+  for _ in {1..50}; do [[ $(cat "$XDG_RUNTIME_DIR/waybar-peek.menu" 2>/dev/null) == "$menu_pid $1" ]] && pgrep -P $menu_pid >/dev/null && return; sleep 0.05; done
+}
+menu_is() { # open|closed
+  local pid
+  read -r pid _ 2>/dev/null <"$XDG_RUNTIME_DIR/waybar-peek.menu"
+  if [[ -n ${pid:-} ]] && kill -0 "$pid" 2>/dev/null; then [[ $1 == open ]]; else [[ $1 == closed ]]; fi
+}
+menu_open wifi
+check "menu clicking its module again only closes it" bash -c "! '$WB/menu.sh' --claim wifi"
+check "menu closed by its module's second click" menu_is closed
+menu_open wifi
+check "menu another module's click goes on to open its own" "$WB/menu.sh" --claim bluetooth
+check "menu another module's click closes the open one first" menu_is closed
+menu_open wifi
+first=$menu_pid
+menu_open bluetooth
+check "menu opening one closes the other" bash -c "menu_is() { :; }; ! kill -0 $first 2>/dev/null"
+click() { # cursor-x cursor-y zone
+  WAYBAR_MENU_CURSOR="{\"x\":$1,\"y\":$2}" WAYBAR_PEEK_ZONE="echo $3" WAYBAR_MENU_CLAIM_WAIT=0.2 \
+    WAYBAR_MENU_LAYERS='{"R":{"levels":{"3":[{"namespace":"waybar","x":0,"y":0,"w":2560,"h":26},{"namespace":"waybar-menu","x":1000,"y":30,"w":300,"h":200}]}}}' \
+    "$WB/menu.sh" --click
+}
+click 1100 100 out
+check "menu a click inside the menu leaves it open" menu_is open
+click 1100 10 bar &
+sleep 0.1
+"$WB/menu.sh" --claim tailscale
+wait
+check "menu a module click on the bar is left to the module" bash -c "[[ ! -s '$XDG_RUNTIME_DIR/waybar-peek.menu' ]] || ! kill -0 \$(cut -d' ' -f1 '$XDG_RUNTIME_DIR/waybar-peek.menu')"
+menu_open wifi
+click 1500 10 bar
+check "menu a click on the bar outside any module closes it" menu_is closed
+menu_open wifi
+click 600 700 out
+check "menu a click outside it closes it" menu_is closed
 # tailscale.sh menu entries, with a stub tailscale.
 mkdir -p "$T/tsbin"
 printf '#!/bin/sh\ncat "%s/ts.json"\n' "$T" >"$T/tsbin/tailscale"

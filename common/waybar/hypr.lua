@@ -34,6 +34,21 @@ hl.on("input.keyboard.key", function(keycode, _, state)
   end
 end)
 
+-- Clicks close an open bar menu when they land outside it (scripts/menu.sh
+-- decides). Non-consuming, so the click still reaches what is under it, and
+-- only a click with a menu open starts a process.
+local menu_open = (os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/waybar-peek.menu"
+local menu = os.getenv("HOME") .. "/.config/waybar/scripts/menu.sh"
+for _, button in ipairs({ "mouse:272", "mouse:273" }) do
+  hl.bind(button, function()
+    local f = io.open(menu_open)
+    if f then
+      f:close()
+      hl.exec_cmd(menu .. " --click")
+    end
+  end, { non_consuming = true, description = "Close a bar menu clicked outside" })
+end
+
 -- Blur behind the bar, seen only with the see-through background in
 -- style.css. ignore_alpha 0 skips fully transparent pixels, so a hidden bar
 -- (opacity 0) leaves no blurred strip behind.

@@ -303,6 +303,30 @@ check "menu a click on the bar outside any module closes it" menu_is closed
 menu_open wifi
 click 600 700 out
 check "menu a click outside it closes it" menu_is closed
+# --refresh: the menu opens at once; when the scan prints a different list it
+# reopens with it, an unchanged list doesn't reopen it, and closing it stops the scan.
+printf '#!/bin/sh\ncat >>"%s/fzin"; echo -- >>"%s/fzin"\nexec sleep 30\n' "$T" "$T" >"$T/fzlog"
+chmod +x "$T/fzlog"
+menu_refresh() { # scan-command
+  rm -f "$T/fzin"
+  printf 'a\tA\nscanning\tS\n' | WAYBAR_MENU_FUZZEL="$T/fzlog" WAYBAR_MENU_CURSOR=null \
+    "$WB/menu.sh" --id wifi --refresh "$1" >/dev/null &
+  menu_pid=$!
+}
+menu_refresh "sleep 0.3; printf 'a\tA\nb\tB\n'"
+sleep 0.15
+check "menu with a scan opens before the scan ends" test "$(cat "$T/fzin")" == "$(printf 'a\tA\nscanning\tS\n--')"
+sleep 0.6
+check "menu reopens with the scan's list" test "$(cat "$T/fzin")" == "$(printf 'a\tA\nscanning\tS\n--\na\tA\nb\tB\n--')"
+"$WB/menu.sh" --claim wifi
+menu_refresh "sleep 0.3; printf 'a\tA\nscanning\tS\n'"
+sleep 0.8
+check "menu is not reopened when the scan finds nothing new" test "$(grep -c -- -- "$T/fzin")" -eq 1
+"$WB/menu.sh" --claim wifi
+menu_refresh "exec sleep 7.25"
+sleep 0.2
+check "menu clicking its module during the scan closes it" bash -c "! '$WB/menu.sh' --claim wifi && ! kill -0 $menu_pid 2>/dev/null"
+check "menu closed during the scan stops the scan" bash -c "! pgrep -f '^sleep 7.25' >/dev/null"
 # tailscale.sh menu entries, with a stub tailscale.
 mkdir -p "$T/tsbin"
 printf '#!/bin/sh\ncat "%s/ts.json"\n' "$T" >"$T/tsbin/tailscale"

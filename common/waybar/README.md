@@ -29,7 +29,7 @@ screen.
 | `scripts/tailscale.sh`  | Tailscale status as JSON; `menu` and `toggle` on click       |
 | `scripts/menu.sh`       | Omarchy-style fuzzel menus under the clicked module; closing |
 | `scripts/wifi.sh`       | fuzzel menu over `nmcli`                                     |
-| `scripts/bluetooth.sh`  | fuzzel menu over `bluetoothctl`: power, scan, pair, join     |
+| `scripts/bluetooth.sh`  | fuzzel menu over `bluetoothctl`: power, pair, join           |
 
 The dotfiles link this directory to `~/.config/waybar/` on every profile.
 
@@ -96,22 +96,29 @@ notification, so the bar still shows (unstyled) until the error is fixed; run
 The Wi-Fi, Bluetooth and Tailscale menus all go through `scripts/menu.sh`:
 fuzzel in dmenu mode, in the look of Omarchy's bar popups.
 
-- **Look:** colours from the current Omarchy theme
-  (`~/.local/state/omarchy/current/theme/colors.toml`; black and grey without
-  Omarchy): theme background, a 1 px accent border, the selected row tinted
-  with the foreground and its text in the accent colour. 28 px rows, 14 px
-  padding, a 12 px font, a header row (icon, title and state, such as
-  `Wi-Fi · <network>`) and a search field, like an Omarchy panel. Corners
-  follow Hyprland's `decoration:rounding`. The background is see-through with
-  blur (layer rule for the `waybar-menu` namespace in `hypr.lua`) when
-  `style.css` uses the blur background. It ignores `~/.config/fuzzel`.
+- **Look:** the bar's own colours: black (see-through with blur when
+  `style.css` uses the blur background; layer rule for the `waybar-menu`
+  namespace in `hypr.lua`), `#e0e0e0` text, grey for the prompt, placeholder
+  and the 1 px border, white for the selected row (tinted) and typed text. The
+  layout follows Omarchy's popups: 28 px rows, 14 px padding, a 12 px font, a
+  header row (icon, title and state, such as `Wi-Fi · <network>`) and a search
+  field. Corners follow Hyprland's `decoration:rounding`. It ignores
+  `~/.config/fuzzel`.
+- **Opening at once:** Wi-Fi and Bluetooth show what is already known (the
+  last scan's networks, paired devices) with a `Scanning…` row, and scan in
+  the background (`--scan`, through `menu.sh --refresh`). When the scan finds
+  something new, the menu reopens with it in the same place; fuzzel can't
+  update its list in place, so search text typed during the scan is lost.
+  Entries carry a hidden key (`--with-nth`/`--accept-nth`), so a choice means
+  the same network or device whichever list it came from.
 - **Placement:** just below the bar, centred on where the cursor was at the
   click (`hyprctl cursorpos`), on that monitor and kept on screen, as wide as
   its longest entry (28 to 64 characters).
 - **Closing:** a click outside the menu closes it (a non-consuming click bind
   in `hypr.lua` runs `menu.sh --click`, only while a menu is open). Clicking
   another module closes the open menu and opens that module's; clicking the
-  same module again only closes it (`menu.sh --claim`). Esc closes it too.
+  same module again only closes it (`menu.sh --claim`), also during a scan,
+  which then stops. Esc closes it too.
 - **The bar** stays shown while a menu is open, and hides once the menu
   closes with the cursor off the bar.
 

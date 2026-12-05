@@ -1,9 +1,7 @@
-/* OLED, no borders. Background toggle: keep one background line active and
-   wrap the other in a comment. blur = see-through black, with the windows
-   behind blurred by Hyprland (layer rule in hypr.lua). */
+/* To switch background, comment out one background line and uncomment the other. */
 window#waybar {
-  background: #000000; /* solid black */
-  /* background: rgba(0, 0, 0, 0.5); */ /* blur */
+  /* background: #000000; */ /* solid black */
+  background: rgba(0, 0, 0, 0.5); /* blur */
   color: #e0e0e0;
 }
 

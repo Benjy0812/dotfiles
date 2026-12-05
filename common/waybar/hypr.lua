@@ -38,3 +38,5 @@ end)
 -- style.css. ignore_alpha 0 skips fully transparent pixels, so a hidden bar
 -- (opacity 0) leaves no blurred strip behind.
 hl.layer_rule({ match = { namespace = "^waybar$" }, blur = true, ignore_alpha = 0 })
+-- The same behind the bar's menus (scripts/menu.sh opens fuzzel with this namespace).
+hl.layer_rule({ match = { namespace = "^waybar-menu$" }, blur = true, ignore_alpha = 0 })

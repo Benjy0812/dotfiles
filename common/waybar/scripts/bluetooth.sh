@@ -6,7 +6,7 @@ set -uo pipefail
 
 notify() { notify-send -a Bluetooth -i bluetooth "Bluetooth" "$1"; }
 
-menu() { fuzzel --dmenu --index --prompt 'Bluetooth: '; }
+menu() { "$(dirname -- "$0")/menu.sh" --index --prompt '󰂯  ' --placeholder Bluetooth; }
 
 powered() { bluetoothctl show 2>/dev/null | grep -q 'Powered: yes'; }
 
@@ -22,9 +22,9 @@ load_devices() {
   while read -r mac; do connected[$mac]=1; done < <(macs Connected)
   while IFS=$'\t' read -r rank name mac; do
     case $rank in
-      0) kind=connected LINES+=("✓ $name") ;;
-      1) kind=paired LINES+=("  $name") ;;
-      *) kind=new LINES+=("+ $name  ($mac)") ;;
+      0) kind=connected LINES+=("󰂱  $name  ✓") ;;
+      1) kind=paired LINES+=("󰂯  $name") ;;
+      *) kind=new LINES+=("󰐕  $name  ($mac)") ;;
     esac
     MACS+=("$mac")
     STATE+=("$kind")
@@ -57,10 +57,10 @@ run() {
 
 entries() {
   if powered; then
-    printf '%s\n' '⏻ Power off' '↻ Scan 10 s'
+    printf '%s\n' '󰂲  Power off' '󰑐  Scan 10 s'
     ((${#LINES[@]})) && printf '%s\n' "${LINES[@]}"
   else
-    printf '%s\n' '⏻ Power on'
+    printf '%s\n' '󰂯  Power on'
   fi
 }
 

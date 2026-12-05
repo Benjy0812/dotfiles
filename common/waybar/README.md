@@ -19,16 +19,17 @@ screen.
 
 ## Files
 
-| File                    | Purpose                                                   |
-| ----------------------- | --------------------------------------------------------- |
-| `config.jsonc`          | Modules and layout                                        |
-| `style.css`             | Background toggle (black or blur), dimmed offline modules |
-| `hypr.lua`              | Hyprland side: Super peek binds, blur rule and autostart  |
-| `scripts/peek.sh`       | `show` / `hide` on Super; `watch` for hover and top edge  |
-| `scripts/workspaces.sh` | Workspace text from the Hyprland socket; `cycle N`        |
-| `scripts/tailscale.sh`  | Tailscale status as JSON; `menu` and `toggle` on click    |
-| `scripts/wifi.sh`       | fuzzel menu over `nmcli`                                  |
-| `scripts/bluetooth.sh`  | fuzzel menu over `bluetoothctl`: power, scan, pair, join  |
+| File                    | Purpose                                                     |
+| ----------------------- | ----------------------------------------------------------- |
+| `config.jsonc`          | Modules and layout                                          |
+| `style.css`             | Background toggle (black or blur), dimmed offline modules   |
+| `hypr.lua`              | Hyprland side: Super peek binds, blur rule and autostart    |
+| `scripts/peek.sh`       | `show` / `hide` on Super; `watch` for hover and top edge    |
+| `scripts/workspaces.sh` | Workspace text from the Hyprland socket; `cycle N`          |
+| `scripts/tailscale.sh`  | Tailscale status as JSON; `menu` and `toggle` on click      |
+| `scripts/menu.sh`       | fuzzel styled like the bar, opened under the clicked module |
+| `scripts/wifi.sh`       | fuzzel menu over `nmcli`                                    |
+| `scripts/bluetooth.sh`  | fuzzel menu over `bluetoothctl`: power, scan, pair, join    |
 
 The dotfiles link this directory to `~/.config/waybar/` on every profile.
 
@@ -89,6 +90,19 @@ also exits on any CSS syntax error, such as a comment left half open. Then the
 autostart in `hypr.lua` starts it again without `style.css` and sends a
 notification, so the bar still shows (unstyled) until the error is fixed; run
 `waybar` in a terminal to see the error.
+
+## Menus
+
+The Wi-Fi, Bluetooth and Tailscale menus all go through `scripts/menu.sh`:
+fuzzel in dmenu mode, styled like the bar (JetBrainsMono, `#e0e0e0` on black,
+a 1 px `#333333` border, square corners) and see-through with blur when
+`style.css` uses the blur background (layer rule for the `waybar-menu`
+namespace in `hypr.lua`). It ignores `~/.config/fuzzel`, so app launcher
+themes don't change it. The menu opens just below the bar, centred on where
+the cursor was at the click (`hyprctl cursorpos`), on that monitor and kept
+on screen, and is as wide as its longest entry (24 to 60 characters). While a
+menu is open the bar stays shown; it hides once the menu closes with the
+cursor off the bar.
 
 ## Tailscale
 

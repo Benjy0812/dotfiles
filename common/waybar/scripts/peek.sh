@@ -11,7 +11,8 @@
 # while the cursor is on the bar) or hide. A show whose fullscreen check is
 # overtaken by the key release doesn't signal. A peek ends after WAYBAR_PEEK_MAX
 # seconds (in case the release was lost) unless a newer peek started. A release
-# or that timeout with the cursor on the bar leaves it shown, as hover.
+# or that timeout with the cursor on the bar leaves it shown, as hover, and so
+# does an open bar menu (menu.sh keeps its pid in $state.menu).
 # Test hooks: WAYBAR_PEEK_SIGNAL (command; the signal name is appended),
 # WAYBAR_PEEK_FULLSCREEN (shell command), WAYBAR_PEEK_ZONE (shell command printing
 # edge, bar or out), WAYBAR_PEEK_MAX, WAYBAR_PEEK_TICK.
@@ -24,6 +25,7 @@ height=26 # "height" in config.jsonc
 monitors=""
 
 current() { cat "$state" 2>/dev/null; }
+menu_open() { kill -0 "$(cat "$state.menu" 2>/dev/null)" 2>/dev/null; }
 
 # Where the cursor is on its monitor: edge (top 2 px), bar (the rest of the
 # bar's height) or out. Fails when Hyprland doesn't answer.
@@ -54,7 +56,7 @@ tick() {
   prev=$(cat "$state.zone" 2>/dev/null)
   echo "$z" >"$state.zone"
   case $(current),$z in
-    hover,out) hide ;;
+    hover,out) menu_open || hide ;;
     # Two ticks in a row on the edge, so passing over it (say, to a tab bar) doesn't.
     hide,edge | ,edge)
       [[ $prev == edge ]] || return 0
@@ -76,7 +78,8 @@ case ${1:-} in
     disown
     ;;
   hide)
-    case $(zone) in
+    menu_open && z=bar || z=$(zone)
+    case $z in
       edge | bar) echo hover >"$state" ;; # the watcher hides it once the cursor leaves
       *) hide ;;
     esac

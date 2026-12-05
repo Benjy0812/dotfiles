@@ -229,21 +229,53 @@ echo out >"$T/zone"
 "$WB/peek.sh" tick
 check "peek tick while Super is held keeps the bar shown" bar USR1
 "$WB/peek.sh" hide
+# An open bar menu (menu.sh's pid in waybar-peek.menu) keeps the bar shown.
+sleep 30 &
+echo $! >"$XDG_RUNTIME_DIR/waybar-peek.menu"
+echo bar >"$T/zone"
+"$WB/peek.sh" show
+echo out >"$T/zone" # the cursor moves down into the menu
+"$WB/peek.sh" hide
+"$WB/peek.sh" tick
+check "peek keeps the bar shown while a bar menu is open" bar USR1
+kill $!
+"$WB/peek.sh" tick
+check "peek hides the bar once the menu closes with the cursor off it" bar USR2
+rm -f "$XDG_RUNTIME_DIR/waybar-peek.menu"
 unset WAYBAR_PEEK_SIGNAL WAYBAR_PEEK_FULLSCREEN WAYBAR_PEEK_MAX WAYBAR_PEEK_ZONE
+# menu.sh placement: fuzzel stubbed to print its placement arguments. Short
+# entries give the 24-column minimum: 24 * 8 + 2 * 14 + 2 = 222 px wide.
+cat >"$T/fz" <<'SH'
+#!/bin/sh
+while [ $# -gt 0 ]; do
+  case $1 in --output | --x-margin | --y-margin) printf '%s ' "$2" ;; esac
+  shift
+done
+SH
+chmod +x "$T/fz"
+menu_at() { # cursor-x -> "output x-margin y-margin"
+  printf 'a\nb\n' | WAYBAR_MENU_CURSOR="{\"x\":$1,\"y\":10}" WAYBAR_MENU_FUZZEL="$T/fz" \
+    WAYBAR_MENU_MONITORS='[{"name":"L","x":-1920,"y":0,"width":1920,"height":1080,"scale":1,"transform":0},{"name":"R","x":0,"y":0,"width":2560,"height":1440,"scale":1,"transform":0}]' \
+    "$WB/menu.sh" --index | sed 's/ $//'
+}
+check "menu opens centred under the clicked spot" test "$(menu_at 1280)" == "R 1169 28"
+check "menu near the right edge stays on screen" test "$(menu_at 2550)" == "R 2334 28"
+check "menu opens on the clicked monitor, kept on it" test "$(menu_at -1910)" == "L 4 28"
+check "menu mid-way on a monitor left of the origin" test "$(menu_at -960)" == "L 849 28"
 # tailscale.sh menu entries, with a stub tailscale.
 mkdir -p "$T/tsbin"
 printf '#!/bin/sh\ncat "%s/ts.json"\n' "$T" >"$T/tsbin/tailscale"
 chmod +x "$T/tsbin/tailscale"
 ts_list() { PATH="$T/tsbin:$PATH" "$WB/tailscale.sh" --list | tr '\n' '|'; }
 echo '{"BackendState":"Stopped"}' >"$T/ts.json"
-check "tailscale menu offers only turning it on when stopped" test "$(ts_list)" == "⭘ Turn Tailscale on|"
+check "tailscale menu offers only turning it on when stopped" test "$(ts_list)" == "󰐥  Turn Tailscale on|"
 cat >"$T/ts.json" <<'JSON'
 {"BackendState":"Running","ExitNodeStatus":{"ID":"n2"},"Peer":{
  "a":{"ID":"n1","DNSName":"zed.ts.net.","OS":"linux","Online":false,"ExitNodeOption":false,"TailscaleIPs":["fd7a::1","100.1.1.1"]},
  "b":{"ID":"n2","DNSName":"exit.ts.net.","OS":"linux","Online":true,"ExitNodeOption":true,"TailscaleIPs":["100.2.2.2"]}}}
 JSON
 check "tailscale menu lists exit nodes and machines, online first" test "$(ts_list)" == \
-  "⭘ Turn Tailscale off|󰈂 Exit node: stop using|✓ 󰈂 Exit node: exit|● exit  100.2.2.2  (linux)|○ zed  100.1.1.1  (linux)|"
+  "󰐥  Turn Tailscale off|󰈂  Stop using the exit node|󰈂  Exit node: exit  ✓|󰍹  exit  100.2.2.2  linux|󰶐  zed  100.1.1.1  linux|"
 # Waybar exits when style.css fails to load. Files are linked one by one, so an
 # @import'ed file can be missing from ~/.config/waybar after a pull.
 check "waybar style.css imports no other file" bash -c "! grep -q '@import' '$REPO/common/waybar/style.css'"

@@ -11,7 +11,7 @@ offline='{"text":"󰖂","tooltip":"Tailscale offline","class":"offline"}'
 
 notify() { notify-send -a Tailscale "Tailscale" "$1"; }
 refresh() { pkill -x -RTMIN+8 waybar 2>/dev/null; }
-menu() { fuzzel --dmenu --index --prompt "${1:-Tailscale: }"; }
+menu() { "$(dirname -- "$0")/menu.sh" --index --prompt '󰖂  ' --placeholder "${1:-Tailscale}"; }
 
 status_json() { tailscale status --json 2>/dev/null; }
 
@@ -53,25 +53,25 @@ LINES=() KIND=() ARG=()
 load() {
   LINES=() KIND=() ARG=()
   if ! running; then
-    LINES+=("⭘ Turn Tailscale on") KIND+=(toggle) ARG+=("")
+    LINES+=("󰐥  Turn Tailscale on") KIND+=(toggle) ARG+=("")
     return
   fi
-  LINES+=("⭘ Turn Tailscale off") KIND+=(toggle) ARG+=("")
+  LINES+=("󰐥  Turn Tailscale off") KIND+=(toggle) ARG+=("")
   local current id name online ip dns os
   current=$(jq -r '.ExitNodeStatus.ID // ""' <<<"$JSON")
   if [[ -n $current ]]; then
-    LINES+=("󰈂 Exit node: stop using") KIND+=(exit) ARG+=($'\t')
+    LINES+=("󰈂  Stop using the exit node") KIND+=(exit) ARG+=($'\t')
   fi
   while IFS=$'\t' read -r id name online ip; do
-    local mark=' '
-    [[ $id == "$current" ]] && mark='✓'
-    LINES+=("$mark 󰈂 Exit node: $name$([[ $online == true ]] || echo ' (offline)')") KIND+=(exit) ARG+=("$ip"$'\t'"$name")
+    local mark=''
+    [[ $id == "$current" ]] && mark='  ✓'
+    LINES+=("󰈂  Exit node: $name$([[ $online == true ]] || echo ' (offline)')$mark") KIND+=(exit) ARG+=("$ip"$'\t'"$name")
   done < <(jq -r '[.Peer // {} | .[] | select(.ExitNodeOption)] | sort_by(.DNSName)[]
     | [.ID, (.DNSName | split(".")[0]), .Online, ([.TailscaleIPs[]? | select(test("^[0-9.]+$"))][0] // "")] | @tsv' <<<"$JSON")
   while IFS=$'\t' read -r name online os ip dns; do
-    local dot='○'
-    [[ $online == true ]] && dot='●'
-    LINES+=("$dot $name  $ip  ($os)") KIND+=(peer) ARG+=("$name"$'\t'"$ip"$'\t'"$dns")
+    local dot='󰍹'
+    [[ $online == true ]] || dot='󰶐'
+    LINES+=("$dot  $name  $ip  $os") KIND+=(peer) ARG+=("$name"$'\t'"$ip"$'\t'"$dns")
   done < <(jq -r '[.Peer // {} | .[]] | sort_by((.Online | not), .DNSName)[]
     | [(.DNSName | split(".")[0]), .Online, .OS,
        ([.TailscaleIPs[]? | select(test("^[0-9.]+$"))][0] // ""), (.DNSName | rtrimstr("."))] | @tsv' <<<"$JSON")
@@ -84,9 +84,9 @@ copy() {
 peer_menu() {
   local name ip dns i
   IFS=$'\t' read -r name ip dns <<<"$1"
-  local entries=("Copy IP  $ip" "Copy name  $dns")
-  command -v omarchy-tailscale-send >/dev/null && entries+=("Send files to $name")
-  i=$(printf '%s\n' "${entries[@]}" | menu "$name: ") || return 0
+  local entries=("󰆏  Copy IP  $ip" "󰆏  Copy name  $dns")
+  command -v omarchy-tailscale-send >/dev/null && entries+=("󰒍  Send files")
+  i=$(printf '%s\n' "${entries[@]}" | menu "$name") || return 0
   case $i in
     0) copy "$ip" ;;
     1) copy "$dns" ;;

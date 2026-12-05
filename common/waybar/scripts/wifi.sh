@@ -4,6 +4,9 @@
 #                    the menu reopens with the scan's results (menu.sh --refresh)
 #   wifi.sh --list   print the menu entries and exit (no fuzzel, no changes)
 #   wifi.sh --scan   scan, then print the entries with their keys (for --refresh)
+#   wifi.sh panel [--scan]   everything the popup (popup/Wifi.qml) shows, as JSON
+#   wifi.sh radio|connect <ssid> [password]|disconnect|forget <ssid>   popup actions
+# Without Quickshell the menu is fuzzel; with it, the popup (menu.sh --popup).
 # Entries are "text<TAB>key" (key: radio, net:<SSID>, scanning); fuzzel shows
 # the text and prints the key, so a choice still holds after the list changed.
 set -uo pipefail
@@ -101,8 +104,56 @@ entries() { # [scanning]
   return 0
 }
 
+# The popup's data: radio, the connection in use (Wi-Fi or Ethernet) with its
+# details, and the networks in range (known ones marked).
+panel() {
+  [[ ${1:-} == --scan ]] && nmcli -t dev wifi list --rescan yes >/dev/null 2>&1
+  local route dev type ip prefix gw known nets wifi
+  route=$(ip -j route get 1.1.1.1 2>/dev/null) || route='[{}]'
+  dev=$(jq -r '.[0].dev // ""' <<<"$route")
+  gw=$(jq -r '.[0].gateway // ""' <<<"$route")
+  type=$(nmcli -t -g GENERAL.TYPE dev show "$dev" 2>/dev/null)
+  read -r ip prefix < <(ip -j -4 addr show dev "$dev" 2>/dev/null | jq -r '.[0].addr_info[0] | "\(.local // "") \(.prefixlen // "")"')
+  known=$(nmcli -t -e no -f NAME,TYPE connection show 2>/dev/null | sed -n 's/:802-11-wireless$//p' | jq -R -s -c 'split("\n") | map(select(. != ""))')
+  nets=$(nmcli -t -e no -f IN-USE,SIGNAL,SECURITY,FREQ,SSID dev wifi list --rescan no 2>/dev/null |
+    jq -R -s -c 'split("\n") | map(select(. != "") | capture("^(?<inuse>[^:]*):(?<signal>[0-9]*):(?<sec>[^:]*):(?<freq>[^:]*):(?<ssid>.*)$"))
+      | map(select(.ssid != "")) | group_by(.ssid) | map(sort_by(.inuse != "*", -(.signal | tonumber? // 0))[0])
+      | map({ssid, signal: (.signal | tonumber? // 0), secure: (.sec != "" and .sec != "--"), freq, active: (.inuse == "*")})')
+  wifi=$(nmcli radio wifi 2>/dev/null)
+  jq -n -c --arg radio "$wifi" --arg dev "$dev" --arg type "$type" --arg ip "$ip" --arg prefix "$prefix" \
+    --arg gw "$gw" --argjson known "${known:-[]}" --argjson nets "${nets:-[]}" '
+    {radio: ($radio == "enabled"),
+     link: {dev: $dev, type: (if $type == "802-11-wireless" or $type == "wifi" then "wifi" elif $type == "ethernet" then "ethernet" else $type end),
+            ip: $ip, prefix: $prefix, gateway: $gw},
+     networks: ($nets | map(. + {known: (.ssid as $s | $known | index($s) != null)})
+       | sort_by((.active | not), (.known | not), -.signal))}'
+}
+
 main() {
   case ${1:-} in
+    panel) panel "${2:-}"; return ;;
+    radio)
+      if radio_on; then nmcli radio wifi off; else nmcli radio wifi on; fi
+      return
+      ;;
+    connect)
+      local out
+      if known "$2"; then
+        out=$(nmcli connection up id "$2" 2>&1)
+      elif [[ -n ${3:-} ]]; then
+        out=$(nmcli dev wifi connect "$2" password "$3" 2>&1)
+      else
+        out=$(nmcli dev wifi connect "$2" 2>&1)
+      fi || { echo "${out##*Error: }"; return 1; }
+      return 0
+      ;;
+    disconnect)
+      local dev
+      dev=$(active_device)
+      [[ -n $dev ]] && nmcli dev disconnect "$dev" >/dev/null
+      return
+      ;;
+    forget) nmcli connection delete id "$2" >/dev/null; return ;;
     --list | --scan)
       # --rescan yes waits for the scan.
       [[ $1 == --scan ]] && nmcli -t dev wifi list --rescan yes >/dev/null 2>&1
@@ -111,6 +162,7 @@ main() {
       return 0
       ;;
   esac
+  command -v qs >/dev/null && exec "$(dirname -- "$0")/menu.sh" --popup wifi
   "$(dirname -- "$0")/menu.sh" --claim wifi || return 0
   local key i
   if radio_on; then

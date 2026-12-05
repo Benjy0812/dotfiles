@@ -1,0 +1,462 @@
+// Bar popups for Waybar: the Tailscale and Wi-Fi panels of Omarchy's bar
+// (plugins/panels/tailscale, plugins/panels/network), rebuilt in plain QtQuick
+// in the bar's own colours. scripts/menu.sh --popup starts one per click:
+//   qs -p ~/.config/waybar/popup   with WAYBAR_POPUP=tailscale|wifi and
+//   WAYBAR_POPUP_OUTPUT / _X / _Y (placement), _SCRIPTS (scripts dir), _ALPHA.
+// Data and actions go through scripts/tailscale.sh and scripts/wifi.sh
+// (`panel` prints JSON). Esc or a click outside (menu.sh --click) closes it.
+import QtQuick
+import QtQuick.Layouts
+import Quickshell
+import Quickshell.Io
+import Quickshell.Wayland
+
+ShellRoot {
+  id: shell
+
+  readonly property string kind: Quickshell.env("WAYBAR_POPUP") || "tailscale"
+  readonly property string scripts: Quickshell.env("WAYBAR_POPUP_SCRIPTS") || ""
+  readonly property string script: scripts + "/" + (kind === "wifi" ? "wifi.sh" : "tailscale.sh")
+
+  // The bar's palette (style.css): black, #e0e0e0, greys, white.
+  readonly property color bg: Qt.rgba(0, 0, 0, Number(Quickshell.env("WAYBAR_POPUP_ALPHA") || "1"))
+  readonly property color fg: "#e0e0e0"
+  readonly property color dim: "#888888"
+  readonly property color faint: "#555555"
+  readonly property color line: "#333333"
+  readonly property color hover: Qt.rgba(1, 1, 1, 0.08)
+  readonly property string font: "JetBrainsMono Nerd Font"
+
+  property var data: ({})
+  property bool loaded: false
+  property bool scanning: false
+  property string busy: ""      // the row whose action is running
+  property string failure: ""   // its error
+  property string passwordFor: "" // Wi-Fi row asking for a password
+  property string query: ""
+
+  function run(args) { // an action, then fresh data
+    actionProc.command = [script].concat(args)
+    actionProc.running = true
+  }
+  function copy(text) { Quickshell.execDetached(["sh", "-c", "printf %s \"$1\" | wl-copy", "sh", text]) }
+
+  Process {
+    id: dataProc
+    command: [shell.script, "panel"]
+    running: true
+    stdout: StdioCollector {
+      onStreamFinished: {
+        try { shell.data = JSON.parse(text); shell.loaded = true } catch (e) {}
+        // Wi-Fi: show what is known at once, then scan once and update in place.
+        if (shell.kind === "wifi" && !scanProc.ran) { scanProc.ran = true; scanProc.running = true }
+      }
+    }
+  }
+  Process {
+    id: scanProc
+    property bool ran: false
+    command: [shell.script, "panel", "--scan"]
+    onRunningChanged: shell.scanning = running
+    stdout: StdioCollector {
+      onStreamFinished: { try { shell.data = JSON.parse(text) } catch (e) {} }
+    }
+  }
+  Process {
+    id: actionProc
+    stdout: StdioCollector { id: actionOut }
+    onExited: function(code) {
+      shell.failure = code === 0 ? "" : (actionOut.text.trim() || "Failed")
+      if (code === 0) { shell.busy = ""; shell.passwordFor = "" }
+      dataProc.running = true
+    }
+  }
+  Timer { interval: 5000; repeat: true; running: true; onTriggered: if (!dataProc.running && !actionProc.running) dataProc.running = true }
+
+  PanelWindow {
+    id: win
+    screen: {
+      var want = Quickshell.env("WAYBAR_POPUP_OUTPUT")
+      for (var i = 0; i < Quickshell.screens.length; i++)
+        if (Quickshell.screens[i].name === want) return Quickshell.screens[i]
+      return Quickshell.screens[0]
+    }
+    anchors { top: true; left: true }
+    margins { left: Number(Quickshell.env("WAYBAR_POPUP_X") || "4"); top: Number(Quickshell.env("WAYBAR_POPUP_Y") || "30") }
+    exclusionMode: ExclusionMode.Ignore
+    WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.namespace: "waybar-menu"
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+    color: "transparent"
+    implicitWidth: 360
+    implicitHeight: Math.min(body.implicitHeight + 2, 720)
+
+    Rectangle {
+      anchors.fill: parent
+      color: shell.bg
+      border.color: shell.line
+      border.width: 1
+
+      Flickable {
+        anchors.fill: parent
+        anchors.margins: 1
+        contentHeight: body.implicitHeight
+        clip: true
+        focus: true
+        Keys.onEscapePressed: Qt.quit()
+
+        ColumnLayout {
+          id: body
+          width: parent.width
+          spacing: 0
+          Loader {
+            Layout.fillWidth: true
+            sourceComponent: shell.kind === "wifi" ? wifiPanel : tailscalePanel
+          }
+        }
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- pieces
+
+  component Label: Text {
+    color: shell.fg
+    font.family: shell.font
+    font.pixelSize: 12
+    textFormat: Text.PlainText
+    elide: Text.ElideRight
+  }
+
+  // Omarchy's PanelSectionHeader: small bold grey caps.
+  component Section: Label {
+    Layout.fillWidth: true
+    Layout.leftMargin: 18
+    Layout.topMargin: 14
+    Layout.bottomMargin: 6
+    color: shell.dim
+    font.pixelSize: 10
+    font.bold: true
+    font.capitalization: Font.AllUppercase
+  }
+
+  component Separator: Rectangle {
+    Layout.fillWidth: true
+    Layout.topMargin: 4
+    implicitHeight: 1
+    color: Qt.rgba(1, 1, 1, 0.12)
+  }
+
+  // Omarchy's ToggleSwitch, square like the bar.
+  component Switch: Rectangle {
+    id: sw
+    property bool checked: false
+    signal toggled()
+    implicitWidth: 40
+    implicitHeight: 20
+    color: checked ? shell.fg : "transparent"
+    border.color: checked ? shell.fg : shell.dim
+    border.width: 1
+    Rectangle {
+      width: 14; height: 14
+      y: 3
+      x: sw.checked ? sw.width - width - 3 : 3
+      color: sw.checked ? "#000000" : shell.dim
+      Behavior on x { NumberAnimation { duration: 120 } }
+    }
+    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: sw.toggled() }
+  }
+
+  // Omarchy's PanelHero: big icon, title, grey meta line, controls on the right.
+  component Hero: RowLayout {
+    property string icon
+    property string title
+    property string meta
+    default property alias trailing: right.data
+    Layout.fillWidth: true
+    Layout.margins: 18
+    spacing: 14
+    Label { text: parent.icon; font.pixelSize: 26 }
+    ColumnLayout {
+      Layout.fillWidth: true
+      spacing: 2
+      Label { Layout.fillWidth: true; text: parent.parent.title; font.pixelSize: 15; font.bold: true; color: "#ffffff" }
+      Label { Layout.fillWidth: true; text: parent.parent.meta; color: shell.dim; font.pixelSize: 11 }
+    }
+    RowLayout { id: right; spacing: 8 }
+  }
+
+  // A list row: icon, text, grey detail, optional trailing buttons.
+  component Row: Rectangle {
+    id: row
+    property string icon
+    property string text
+    property string detail
+    property bool active: false
+    property bool dimmed: false
+    default property alias trailing: tail.data
+    signal clicked()
+    Layout.fillWidth: true
+    Layout.leftMargin: 8
+    Layout.rightMargin: 8
+    implicitHeight: 30
+    color: mouse.containsMouse ? shell.hover : "transparent"
+    MouseArea { id: mouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: row.clicked() }
+    RowLayout {
+      anchors.fill: parent
+      anchors.leftMargin: 10
+      anchors.rightMargin: 6
+      spacing: 10
+      Label { text: row.icon; color: row.dimmed ? shell.faint : shell.fg; Layout.preferredWidth: 14 }
+      Label {
+        Layout.fillWidth: true
+        text: row.text
+        color: row.active ? "#ffffff" : (row.dimmed ? shell.faint : shell.fg)
+        font.bold: row.active
+      }
+      Label { text: row.detail; color: shell.dim; font.pixelSize: 11 }
+      RowLayout { id: tail; spacing: 2 }
+    }
+  }
+
+  // A small glyph button inside a row (copy, send, forget).
+  component Glyph: Label {
+    id: g
+    property string tip
+    signal clicked()
+    color: gm.containsMouse ? "#ffffff" : shell.dim
+    leftPadding: 5; rightPadding: 5
+    MouseArea { id: gm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: g.clicked() }
+  }
+
+  component Search: Rectangle {
+    property alias placeholder: ph.text
+    Layout.fillWidth: true
+    Layout.leftMargin: 18
+    Layout.rightMargin: 18
+    Layout.bottomMargin: 6
+    implicitHeight: 28
+    color: "transparent"
+    border.color: input.activeFocus ? shell.dim : shell.line
+    border.width: 1
+    Label { x: 10; anchors.verticalCenter: parent.verticalCenter; text: "\uf002"; color: shell.dim }
+    TextInput {
+      id: input
+      x: 30; width: parent.width - 40
+      anchors.verticalCenter: parent.verticalCenter
+      color: "#ffffff"; font.family: shell.font; font.pixelSize: 12
+      text: shell.query
+      onTextChanged: shell.query = text
+      Keys.onEscapePressed: Qt.quit()
+    }
+    Label { id: ph; x: 30; anchors.verticalCenter: parent.verticalCenter; color: shell.faint; visible: input.text === "" }
+  }
+
+  component Note: Label {
+    Layout.fillWidth: true
+    Layout.leftMargin: 18
+    Layout.rightMargin: 18
+    Layout.bottomMargin: 8
+    color: shell.dim
+    wrapMode: Text.WordWrap
+  }
+
+  // ------------------------------------------------------------- Tailscale
+
+  Component {
+    id: tailscalePanel
+    ColumnLayout {
+      spacing: 0
+      readonly property var d: shell.data
+      readonly property bool on: d.state === "Running"
+      readonly property var peers: (d.peers || []).filter(function(p) {
+        var q = shell.query.toLowerCase()
+        return q === "" || p.name.toLowerCase().indexOf(q) >= 0 || p.ip.indexOf(q) >= 0 || p.os.toLowerCase().indexOf(q) >= 0
+      })
+
+      Hero {
+        icon: "\udb81\udd82"
+        title: d.self ? d.self.name : "Tailscale"
+        meta: !shell.loaded ? "Loading…"
+          : on ? "Connected · " + (d.self.ip || "") + (d.tailnet ? " · " + d.tailnet : "")
+          : d.state === "NeedsLogin" ? "Needs login" : "Off"
+        Switch { checked: on; onToggled: shell.run(["toggle"]) }
+      }
+      Note {
+        visible: shell.loaded && !d.operator
+        text: "Turning Tailscale on and off needs you as its operator: sudo tailscale set --operator=$USER"
+      }
+
+      Separator { visible: (d.accounts || []).length > 0 }
+      Section { visible: (d.accounts || []).length > 0; text: "Connections" }
+      Repeater {
+        model: d.accounts || []
+        Row {
+          required property var modelData
+          icon: "\udb80\udc04"
+          text: modelData.name
+          detail: modelData.tailnet
+          active: modelData.selected
+          onClicked: if (!modelData.selected) shell.run(["switch", modelData.id])
+        }
+      }
+
+      Separator { visible: on && (d.exitNodes || []).length > 0 }
+      Section { visible: on && (d.exitNodes || []).length > 0; text: "Exit nodes" }
+      Row {
+        visible: on && (d.exitNodes || []).length > 0
+        icon: "\udb80\udd56"
+        text: "None"
+        active: !(d.exitNodes || []).some(function(n) { return n.active })
+        onClicked: shell.run(["exit", ""])
+      }
+      Repeater {
+        model: on ? (d.exitNodes || []) : []
+        Row {
+          required property var modelData
+          icon: modelData.mullvad ? "\udb82\udd8b" : "\udb80\udf27"
+          text: modelData.mullvad ? (modelData.country + (modelData.city ? ", " + modelData.city : "")) : modelData.name
+          detail: modelData.active ? "\u2713" : (modelData.online ? "" : "offline")
+          active: modelData.active
+          dimmed: !modelData.online
+          onClicked: shell.run(["exit", modelData.active ? "" : modelData.ip])
+        }
+      }
+
+      Separator { visible: on }
+      Section {
+        visible: on
+        text: shell.query === "" ? "Machines (" + (d.peers || []).length + ")"
+          : "Machines (" + peers.length + " of " + (d.peers || []).length + ")"
+      }
+      Search { visible: on && (d.peers || []).length > 6; placeholder: "Search machines" }
+      Repeater {
+        model: on ? peers : []
+        Row {
+          required property var modelData
+          icon: modelData.online ? "\udb80\udf79" : "\udb83\udf50"
+          text: modelData.name
+          detail: modelData.ip + "  " + modelData.os
+          dimmed: !modelData.online
+          onClicked: shell.copy(modelData.ip)
+          Glyph { text: "\udb80\udd8f"; tip: "Copy name"; onClicked: shell.copy(modelData.dns) }
+          Glyph {
+            visible: d.fileSharing && modelData.mine && modelData.online
+            text: "\udb81\udc8d"; tip: "Send files"
+            onClicked: { shell.run(["send", modelData.dns]); Qt.quit() }
+          }
+        }
+      }
+      Note { visible: on && shell.loaded && (d.peers || []).length === 0; text: "No machines" }
+      Item { implicitHeight: 10 }
+    }
+  }
+
+  // ----------------------------------------------------------------- Wi-Fi
+
+  Component {
+    id: wifiPanel
+    ColumnLayout {
+      spacing: 0
+      readonly property var d: shell.data
+      readonly property var link: d.link || {}
+      readonly property var nets: d.networks || []
+      readonly property var current: nets.filter(function(n) { return n.active })[0]
+
+      function bars(s) { return s >= 75 ? "\udb82\udd28" : s >= 50 ? "\udb82\udd25" : s >= 25 ? "\udb82\udd22" : "\udb82\udd1f" }
+      function band(f) { var m = parseInt(f); return m >= 5925 ? "6 GHz" : m >= 4900 ? "5 GHz" : m ? "2.4 GHz" : "" }
+
+      Hero {
+        icon: link.type === "ethernet" ? "\udb80\ude00" : (d.radio ? "\udb82\udd28" : "\udb82\udd2e")
+        title: !shell.loaded ? "Network"
+          : link.type === "ethernet" ? "Ethernet"
+          : current ? current.ssid : (d.radio ? "Not connected" : "Wi-Fi off")
+        meta: link.ip ? "Connected · " + link.dev : (shell.loaded ? "No connection" : "Loading…")
+        Switch { checked: !!d.radio; onToggled: shell.run(["radio"]) }
+      }
+
+      // Omarchy's stats grid, the rows this script can answer.
+      GridLayout {
+        visible: !!link.ip
+        Layout.fillWidth: true
+        Layout.leftMargin: 18
+        Layout.rightMargin: 18
+        Layout.bottomMargin: 8
+        columns: 2
+        columnSpacing: 16
+        rowSpacing: 4
+        Label { text: "IP address"; color: shell.dim }
+        Glyph { text: (link.ip || "") + "/" + (link.prefix || ""); color: shell.fg; leftPadding: 0; onClicked: shell.copy(link.ip) }
+        Label { text: "Gateway"; color: shell.dim }
+        Glyph { text: link.gateway || "--"; color: shell.fg; leftPadding: 0; onClicked: shell.copy(link.gateway) }
+        Label { text: "Wi-Fi"; color: shell.dim; visible: !!current }
+        Label { visible: !!current; text: current ? current.signal + "% · " + band(current.freq) : "" }
+      }
+
+      Separator { visible: !!d.radio }
+      Section { visible: !!d.radio; text: shell.scanning ? "Scanning for Wi-Fi networks…" : "Wi-Fi networks" }
+      Repeater {
+        model: d.radio ? nets : []
+        ColumnLayout {
+          id: net
+          required property var modelData
+          Layout.fillWidth: true
+          spacing: 0
+          readonly property bool asking: shell.passwordFor === modelData.ssid
+          Row {
+            icon: bars(net.modelData.signal)
+            text: net.modelData.ssid
+            active: net.modelData.active
+            detail: shell.busy === net.modelData.ssid ? (shell.failure || (net.modelData.active ? "Disconnecting…" : "Connecting…"))
+              : net.modelData.active ? "Connected" : (net.modelData.known ? "Saved" : "")
+            onClicked: {
+              var n = net.modelData
+              shell.failure = ""
+              if (n.active) { shell.busy = n.ssid; shell.run(["disconnect"]) }
+              else if (n.secure && !n.known) shell.passwordFor = net.asking ? "" : n.ssid
+              else { shell.busy = n.ssid; shell.run(["connect", n.ssid]) }
+            }
+            Glyph { visible: net.modelData.secure; text: "\udb80\udf3e"; color: shell.dim }
+            Glyph {
+              visible: net.modelData.known && !net.modelData.active
+              text: "\udb80\uddb4"; tip: "Forget"
+              onClicked: shell.run(["forget", net.modelData.ssid])
+            }
+          }
+          // Omarchy's inline passphrase entry.
+          Rectangle {
+            visible: net.asking
+            Layout.fillWidth: true
+            Layout.leftMargin: 18
+            Layout.rightMargin: 18
+            Layout.topMargin: 2
+            Layout.bottomMargin: 6
+            implicitHeight: 28
+            color: "transparent"
+            border.color: shell.dim
+            border.width: 1
+            TextInput {
+              id: pass
+              x: 10; width: parent.width - 20
+              anchors.verticalCenter: parent.verticalCenter
+              color: "#ffffff"; font.family: shell.font; font.pixelSize: 12
+              echoMode: TextInput.Password
+              focus: net.asking
+              onVisibleChanged: if (visible) forceActiveFocus()
+              Keys.onEscapePressed: shell.passwordFor = ""
+              onAccepted: { shell.busy = net.modelData.ssid; shell.run(["connect", net.modelData.ssid, text]) }
+            }
+            Label {
+              x: 10; anchors.verticalCenter: parent.verticalCenter
+              visible: pass.text === ""
+              text: shell.failure && shell.busy === net.modelData.ssid ? "Wrong password? Try again" : "Password, then Enter"
+              color: shell.faint
+            }
+          }
+        }
+      }
+      Note { visible: !!d.radio && shell.loaded && nets.length === 0 && !shell.scanning; text: "No networks in range" }
+      Item { implicitHeight: 10 }
+    }
+  }
+}

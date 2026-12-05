@@ -4,6 +4,9 @@
 #   tailscale.sh menu     fuzzel menu: on/off, exit node, machines (copy IP or name, send files)
 #   tailscale.sh toggle   turn Tailscale on or off
 #   tailscale.sh --list   print the menu entries and exit (no fuzzel, no changes)
+#   tailscale.sh panel    everything the popup (popup/Tailscale.qml) shows, as JSON
+#   tailscale.sh exit <ip>|switch <id>|send <machine>   popup actions ("" exit: none)
+# Without Quickshell the menu is fuzzel; with it, the popup (menu.sh --popup).
 # Actions report through notify-send and refresh the bar (signal 8 in config.jsonc).
 set -uo pipefail
 
@@ -119,19 +122,78 @@ open_menu() {
   esac
 }
 
+# The popup's data: state, this machine, operator, accounts, exit nodes
+# (tailnet, then Mullvad from `tailscale exit-node list`) and machines.
+panel() {
+  local status accounts mullvad prefs
+  status=$(tailscale status --json 2>/dev/null) || status='{"BackendState":"NoState"}'
+  accounts=$(tailscale switch --list --json 2>/dev/null) || accounts='[]'
+  prefs=$(tailscale debug prefs 2>/dev/null) || prefs='{}'
+  # Mullvad rows have a country; tailnet nodes show "-". Columns are padded with 2+ spaces.
+  mullvad=$(tailscale exit-node list 2>/dev/null | awk -F' {2,}' '
+    $2 ~ /^[0-9.]+$/ && $4 != "-" && $4 != "" { printf "%s\t%s\t%s\t%s\n", $2, $3, $4, $5 }' |
+    jq -R -s -c 'split("\n") | map(select(. != "") | split("\t") | {ip: .[0], name: (.[1] | split(".")[0]), country: .[2], city: .[3]})')
+  jq -c --argjson accounts "$accounts" --argjson mullvad "${mullvad:-[]}" --argjson prefs "$prefs" \
+    --arg user "${USER:-}" '
+    def short: (. // "" | split(".")[0]);
+    def v4: [(.TailscaleIPs // [])[] | select(test("^[0-9.]+$"))][0] // "";
+    def v6: [(.TailscaleIPs // [])[] | select(test(":"))][0] // "";
+    (.ExitNodeStatus.ID // "") as $exit
+    | (.Self.UserID // 0) as $me
+    | {
+        state: .BackendState,
+        authUrl: (.AuthURL // ""),
+        operator: (($prefs.OperatorUser // "") == $user),
+        fileSharing: ((.Self.CapMap // {}) | has("https://tailscale.com/cap/file-sharing")),
+        self: {name: (.Self.DNSName | short), dns: (.Self.DNSName // "" | rtrimstr(".")), ip: (.Self | v4), ipv6: (.Self | v6)},
+        tailnet: (.CurrentTailnet.Name // ""),
+        accounts: [$accounts[] | {id, name: (.nickname // .account // .tailnet), tailnet, selected}],
+        exitNodes: ([.Peer // {} | .[] | select(.ExitNodeOption)
+          | {id: .ID, ip: v4, name: (.DNSName | short), online: (.Online // false), active: (.ID == $exit), mullvad: false}]
+          | sort_by(.name))
+          + [$mullvad[] | . + {id: .ip, online: true, active: false, mullvad: true}],
+        peers: ([.Peer // {} | .[]
+          | {name: (.DNSName | short), dns: (.DNSName // "" | rtrimstr(".")), ip: v4, ipv6: v6, os: (.OS // ""),
+             online: (.Online // false), lastSeen: (.LastSeen // ""), exitNode: (.ID == $exit),
+             mine: (.UserID == $me), mullvad: ((.DNSName // "") | test("mullvad"))}
+          | select(.mullvad | not)]
+          | sort_by((.online | not), .name))
+      }' <<<"$status"
+}
+
 case ${1:-} in
   "") bar ;;
+  panel) panel ;;
+  exit | switch | send)
+    case $1 in
+      exit)
+        if out=$(tailscale set --exit-node="${2:-}" 2>&1); then
+          notify "${2:+Exit node: $2}${2:-No exit node}"
+        else
+          notify "Could not set the exit node: $out"
+        fi
+        ;;
+      switch) out=$(tailscale switch "$2" 2>&1) || notify "Could not switch: $out" ;;
+      send) omarchy-tailscale-send "$2" ;;
+    esac
+    refresh
+    ;;
   menu | --list | toggle)
     command -v tailscale >/dev/null || { notify "tailscale is not installed"; exit 0; }
     JSON=$(status_json) || JSON='{"BackendState":"Stopped"}'
     case $1 in
       toggle) toggle ;;
-      menu) "$(dirname -- "$0")/menu.sh" --claim tailscale && open_menu ;;
+      menu)
+        if command -v qs >/dev/null; then
+          exec "$(dirname -- "$0")/menu.sh" --popup tailscale
+        fi
+        "$(dirname -- "$0")/menu.sh" --claim tailscale && open_menu
+        ;;
       --list) open_menu --list ;;
     esac
     ;;
   *)
-    echo "usage: ${0##*/} [menu|toggle|--list]" >&2
+    echo "usage: ${0##*/} [menu|toggle|--list|panel|exit|switch|send]" >&2
     exit 2
     ;;
 esac

@@ -28,6 +28,7 @@ screen.
 | `scripts/workspaces.sh` | Workspace text from the Hyprland socket; `cycle N`           |
 | `scripts/tailscale.sh`  | Tailscale status as JSON; `menu` and `toggle` on click       |
 | `scripts/menu.sh`       | Omarchy-style fuzzel menus under the clicked module; closing |
+| `popup/shell.qml`       | Quickshell Tailscale and Wi-Fi popups                        |
 | `scripts/wifi.sh`       | fuzzel menu over `nmcli`                                     |
 | `scripts/bluetooth.sh`  | fuzzel menu over `bluetoothctl`: power, pair, join           |
 
@@ -90,6 +91,29 @@ also exits on any CSS syntax error, such as a comment left half open. Then the
 autostart in `hypr.lua` starts it again without `style.css` and sends a
 notification, so the bar still shows (unstyled) until the error is fixed; run
 `waybar` in a terminal to see the error.
+
+## Popups (Tailscale, Wi-Fi)
+
+With Quickshell installed (`qs`, as on Omarchy), the Tailscale and Wi-Fi icons
+open `popup/shell.qml` instead of a fuzzel menu: Omarchy's Tailscale and
+network panels rebuilt in the bar's colours. fuzzel can't draw what those
+panels need (section headers, switches, rows that aren't choices, buttons
+inside a row), so it stays as the fallback without Quickshell.
+
+- **Tailscale:** this machine with its IP and tailnet and an on/off switch;
+  Connections (accounts, click to switch); Exit nodes (None, tailnet nodes,
+  Mullvad regions); Machines with a count and, past 6, a search field. Click a
+  machine to copy its IP; its buttons copy the MagicDNS name or send files.
+- **Wi-Fi:** the connection in use (Wi-Fi or Ethernet) with an on/off switch
+  for the radio, IP address, gateway and signal and band; then the networks
+  in range, marked Connected or Saved. Click to connect or disconnect; a
+  secured new network asks for its password in the row; saved ones can be
+  forgotten. It shows what is known at once and scans in the background,
+  updating in place.
+- Data and actions come from `tailscale.sh panel` and `wifi.sh panel` (JSON),
+  so the QML holds no logic of its own. Placement, one menu at a time, closing
+  on an outside click and keeping the bar shown work as for the menus below
+  (`menu.sh --popup`).
 
 ## Menus
 

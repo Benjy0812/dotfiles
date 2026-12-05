@@ -350,6 +350,24 @@ menu_refresh "exec sleep 7.25"
 sleep 0.2
 check "menu clicking its module during the scan closes it" bash -c "! '$WB/menu.sh' --claim wifi && ! kill -0 $menu_pid 2>/dev/null"
 check "menu closed during the scan stops the scan" bash -c "! pgrep -f '^sleep 7.25' >/dev/null"
+# --popup (Quickshell, stubbed to log its placement and wait): opens in the same
+# place a fuzzel menu would, and the same icon or another module closes it.
+printf '#!/bin/sh\necho "$WAYBAR_POPUP $WAYBAR_POPUP_OUTPUT $WAYBAR_POPUP_X $WAYBAR_POPUP_Y" >"%s/qsin"\nexec sleep 30\n' "$T" >"$T/qs"
+chmod +x "$T/qs"
+popup() { # id cursor-x
+  WAYBAR_MENU_QS="$T/qs" WAYBAR_MENU_CURSOR="{\"x\":$2,\"y\":10}" \
+    WAYBAR_MENU_MONITORS='[{"name":"R","x":0,"y":0,"width":2560,"height":1440,"scale":1,"transform":0}]' \
+    "$WB/menu.sh" --popup "$1" &
+  menu_pid=$!
+  for _ in {1..50}; do [[ -s $T/qsin && $(cat "$XDG_RUNTIME_DIR/waybar-peek.menu" 2>/dev/null) == "$menu_pid $1" ]] && return; sleep 0.05; done
+}
+rm -f "$T/qsin"
+popup tailscale 2550
+check "popup opens under the click, kept on screen (360 px wide)" test "$(cat "$T/qsin")" == "tailscale R 2196 30"
+check "popup closes on a second click on its icon" bash -c "! '$WB/menu.sh' --claim tailscale && ! kill -0 $menu_pid 2>/dev/null"
+popup wifi 1280
+"$WB/menu.sh" --claim bluetooth
+check "popup closes when another module opens its menu" bash -c "! kill -0 $menu_pid 2>/dev/null"
 # tailscale.sh menu entries, with a stub tailscale.
 mkdir -p "$T/tsbin"
 printf '#!/bin/sh\ncat "%s/ts.json"\n' "$T" >"$T/tsbin/tailscale"

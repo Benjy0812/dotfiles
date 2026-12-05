@@ -63,6 +63,29 @@ case ${1:-} in
     [[ ${cur#* } != "${2:-}" ]]
     exit
     ;;
+  --popup)
+    # popup/shell.qml (Quickshell) for ID, in the place a fuzzel menu would
+    # open; the same open file, so --claim, --click and peek.sh treat it alike.
+    "$0" --claim "$2" || exit 0
+    width=360
+    place=$(jq -nr --argjson c "$(hypr cursorpos || echo null)" --argjson m "$(hypr monitors || echo '[]')" --argjson w "$width" '
+      [$m[] | .scale as $s
+        | (if .transform % 2 == 1 then [.height, .width] else [.width, .height] end | map(. / $s)) as [$mw, $mh]
+        | select($c != null and .x <= $c.x and $c.x < .x + $mw and .y <= $c.y and $c.y < .y + $mh)
+        | {name, x: ([($c.x - .x - $w / 2) | floor, $mw - $w - 4] | min | [., 4] | max)}][0]
+      | if . == null then "" else "\(.name) \(.x)" end' 2>/dev/null)
+    read -r output x <<<"$place"
+    alpha=1
+    grep -qE '^\s*background: rgba' "$dir/../style.css" 2>/dev/null && alpha=0.85
+    echo "$$ $2" >"$open"
+    [[ $(cat "$state" 2>/dev/null) == hide ]] || echo hover >"$state"
+    trap '[[ $(cut -d" " -f1 "$open" 2>/dev/null) == $$ ]] && rm -f "$open"' EXIT
+    # In braces, so bash's "Terminated" when a click closes it goes nowhere too.
+    { WAYBAR_POPUP=$2 WAYBAR_POPUP_OUTPUT=${output:-} WAYBAR_POPUP_X=${x:-4} WAYBAR_POPUP_Y=$((bar + 4)) \
+      WAYBAR_POPUP_SCRIPTS=$dir WAYBAR_POPUP_ALPHA=$alpha \
+      ${WAYBAR_MENU_QS:-qs} -p "$dir/../popup" >/dev/null 2>&1; } 2>/dev/null
+    exit 0
+    ;;
   --click)
     cur=$(current) || exit 0
     t=$(now)

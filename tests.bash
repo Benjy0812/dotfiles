@@ -242,6 +242,29 @@ kill $!
 "$WB/peek.sh" tick
 check "peek hides the bar once the menu closes with the cursor off it" bar USR2
 rm -f "$XDG_RUNTIME_DIR/waybar-peek.menu"
+# Super + click window drag: off while the cursor is on the shown bar, so the
+# click reaches the bar; back on once the bar hides or the cursor leaves.
+export WAYBAR_PEEK_DRAG="echo >>'$T/drag'"
+rm -f "$T/drag" "$XDG_RUNTIME_DIR/waybar-peek.drag"
+drag_is() { test "$(tail -n1 "$T/drag" 2>/dev/null)" == "$1"; }
+echo out >"$T/zone"
+"$WB/peek.sh" show
+echo bar >"$T/zone"
+"$WB/peek.sh" tick
+check "peek turns the window drag off with the cursor on the shown bar" drag_is off
+"$WB/peek.sh" tick
+check "peek doesn't repeat an unchanged drag setting" test "$(wc -l <"$T/drag")" -eq 1
+echo out >"$T/zone"
+"$WB/peek.sh" tick
+check "peek turns the window drag back on once the cursor leaves" drag_is on
+echo bar >"$T/zone"
+"$WB/peek.sh" hide
+echo out >"$T/zone"
+"$WB/peek.sh" tick
+echo bar >"$T/zone"
+"$WB/peek.sh" tick
+check "peek leaves the window drag on over a hidden bar" drag_is on
+unset WAYBAR_PEEK_DRAG
 unset WAYBAR_PEEK_SIGNAL WAYBAR_PEEK_FULLSCREEN WAYBAR_PEEK_MAX WAYBAR_PEEK_ZONE
 # menu.sh placement: fuzzel stubbed to print its placement arguments. Short
 # entries give the 28-column minimum: 28 * 7.2 (whole px) + 2 * 14 + 2 = 231 px wide.
@@ -349,7 +372,9 @@ check "waybar style.css imports no other file" bash -c "! grep -q '@import' '$RE
 if command -v lua >/dev/null; then
   autostart=$(lua - "$REPO/common/waybar/hypr.lua" <<'EOF'
 local cmd
-hl = setmetatable({ exec_cmd = function(c) cmd = cmd or c end, dsp = { exec_cmd = function() end } },
+local any
+any = setmetatable({}, { __index = function() return any end, __call = function() return any end })
+hl = setmetatable({ exec_cmd = function(c) cmd = cmd or c end, dsp = any },
   { __index = function() return function() end end })
 dofile(arg[1]); io.write(cmd)
 EOF

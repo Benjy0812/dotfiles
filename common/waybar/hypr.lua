@@ -1,6 +1,7 @@
--- Hyprland side of common/waybar: start Waybar and show it only while either
--- Super key is held. Plain Hyprland Lua (no Omarchy helpers), so any Lua
--- Hyprland config can load it:
+-- Hyprland side of common/waybar: start Waybar and show it while either Super
+-- key is held (and, through peek.sh watch, on hover and at the top edge).
+-- Plain Hyprland Lua (no Omarchy helpers), so any Lua Hyprland config can
+-- load it:
 --   dofile(os.getenv("HOME") .. "/.config/waybar/hypr.lua")
 
 -- Autostart, first so nothing below can keep the bar from starting. This file
@@ -13,6 +14,11 @@ hl.exec_cmd("command -v waybar >/dev/null && ! pgrep -x waybar >/dev/null && { w
   .. " exec waybar -s /dev/null; }")
 
 local peek = os.getenv("HOME") .. "/.config/waybar/scripts/peek.sh"
+
+-- Cursor watcher: keeps a peeked bar shown while the cursor is on it, and shows
+-- the bar when the cursor rests on the top screen edge. A new one replaces the
+-- one the previous reload started.
+hl.exec_cmd(peek .. " watch >/dev/null 2>&1")
 
 -- Press: a bind that doesn't eat the key, so other Super binds still work.
 for _, key in ipairs({ "Super_L", "Super_R" }) do

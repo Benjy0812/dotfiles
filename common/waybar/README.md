@@ -2,18 +2,19 @@
 
 A standalone top bar for Hyprland: workspaces, clock, system tray, Tailscale,
 Bluetooth and Wi-Fi. It needs no desktop shell; Omarchy is optional. It hides
-itself and shows only while Super is held, so nothing stays lit on an OLED
+itself and shows only while Super is held, while the cursor rests on the top
+screen edge, and while the cursor is on it, so nothing stays lit on an OLED
 screen.
 
 ## Dependencies
 
 - `waybar`
-- `fuzzel` (Wi-Fi and Bluetooth menus)
+- `fuzzel` (Wi-Fi, Bluetooth and Tailscale menus)
 - `socat`, `jq` (workspace events, JSON)
 - `networkmanager` (`nmcli`)
 - `bluez-utils` (`bluetoothctl`)
 - `libnotify` (`notify-send`)
-- `tailscale` (optional; the module shows offline without it)
+- `tailscale` (optional; the module shows offline without it), `wl-copy` for its copy actions
 - a Nerd Font (the style uses JetBrainsMono Nerd Font)
 
 ## Files
@@ -23,9 +24,9 @@ screen.
 | `config.jsonc`          | Modules and layout                                        |
 | `style.css`             | Background toggle (black or blur), dimmed offline modules |
 | `hypr.lua`              | Hyprland side: Super peek binds, blur rule and autostart  |
-| `scripts/peek.sh`       | `show` / `hide`, tracks state so toggles never invert     |
+| `scripts/peek.sh`       | `show` / `hide` on Super; `watch` for hover and top edge  |
 | `scripts/workspaces.sh` | Workspace text from the Hyprland socket; `cycle N`        |
-| `scripts/tailscale.sh`  | Tailscale status as JSON                                  |
+| `scripts/tailscale.sh`  | Tailscale status as JSON; `menu` and `toggle` on click    |
 | `scripts/wifi.sh`       | fuzzel menu over `nmcli`                                  |
 | `scripts/bluetooth.sh`  | fuzzel menu over `bluetoothctl`: power, scan, pair, join  |
 
@@ -39,8 +40,9 @@ Add one line to any Hyprland Lua config:
 dofile(os.getenv("HOME") .. "/.config/waybar/hypr.lua")
 ```
 
-It starts Waybar if it isn't running (safe on every `hyprctl reload`) and binds
-Super press and release to `peek.sh`.
+It starts Waybar if it isn't running (safe on every `hyprctl reload`), binds
+Super press and release to `peek.sh`, and starts `peek.sh watch` (each reload
+replaces the previous one).
 
 ## Auto-hide
 
@@ -52,6 +54,15 @@ keeps the latest request in `$XDG_RUNTIME_DIR/waybar-peek`, so a quick tap
 whose release arrives before the show doesn't leave the bar up. If a key
 release is lost, the bar hides itself after 5 s. It never shows over a
 fullscreen window.
+
+`peek.sh watch` looks at the cursor five times a second (`hyprctl cursorpos`):
+
+- **Hover:** releasing Super (or the 5 s limit) with the cursor on the bar
+  leaves it shown, so you can click its modules. It hides once the cursor
+  leaves the bar.
+- **Top edge:** resting the cursor on the top 2 px of a monitor for two checks
+  in a row shows the bar; a cursor passing over the edge doesn't. It hides
+  once the cursor leaves the bar.
 
 ## Background
 
@@ -78,6 +89,16 @@ also exits on any CSS syntax error, such as a comment left half open. Then the
 autostart in `hypr.lua` starts it again without `style.css` and sends a
 notification, so the bar still shows (unstyled) until the error is fixed; run
 `waybar` in a terminal to see the error.
+
+## Tailscale
+
+Left click opens a fuzzel menu, like the Omarchy Tailscale widget the old bar
+used: turn Tailscale on or off, pick or stop an exit node, or pick a machine
+(online first) to copy its IP or MagicDNS name, or to send it files with
+`omarchy-tailscale-send` when Omarchy is installed. Right click turns Tailscale
+on or off. `tailscale up` needs the user as operator (`sudo tailscale set
+--operator=$USER`); when the node needs a login, the browser opens the login
+page. After a change the script refreshes the module with signal 8.
 
 ## Workspaces
 

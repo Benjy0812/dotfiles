@@ -1,19 +1,69 @@
 #!/usr/bin/env bash
-# Show or hide Waybar while Super is held: peek.sh show|hide.
+# Show or hide Waybar: peek.sh show|hide|watch|tick.
+#   show/hide  Super press/release (hypr.lua).
+#   watch      runs for the session (hypr.lua starts it; a new one replaces the
+#              old): a tick every WAYBAR_PEEK_TICK seconds.
+#   tick       one look at the cursor: a bar it hovers stays shown until it
+#              leaves, and resting on the top screen edge shows the bar.
 # config.jsonc maps SIGUSR1 to show and SIGUSR2 to hide, so every signal sets the
 # bar's state outright and a lost or repeated one can't leave it inverted.
-# The state file holds the latest request (a show id, or hide): a show whose
-# fullscreen check is overtaken by the key release doesn't signal, and a shown bar
-# hides itself after WAYBAR_PEEK_MAX seconds unless a newer peek started.
+# The state file holds the latest request: a show id (Super held), hover (shown
+# while the cursor is on the bar) or hide. A show whose fullscreen check is
+# overtaken by the key release doesn't signal. A peek ends after WAYBAR_PEEK_MAX
+# seconds (in case the release was lost) unless a newer peek started. A release
+# or that timeout with the cursor on the bar leaves it shown, as hover.
 # Test hooks: WAYBAR_PEEK_SIGNAL (command; the signal name is appended),
-# WAYBAR_PEEK_FULLSCREEN (shell command), WAYBAR_PEEK_MAX.
+# WAYBAR_PEEK_FULLSCREEN (shell command), WAYBAR_PEEK_ZONE (shell command printing
+# edge, bar or out), WAYBAR_PEEK_MAX, WAYBAR_PEEK_TICK.
 set -uo pipefail
 state=${XDG_RUNTIME_DIR:-/tmp}/waybar-peek
 signal=${WAYBAR_PEEK_SIGNAL:-pkill -x waybar --signal}
 fullscreen=${WAYBAR_PEEK_FULLSCREEN:-hyprctl activeworkspace -j | jq -e .hasfullscreen}
 max=${WAYBAR_PEEK_MAX:-5}
+height=26 # "height" in config.jsonc
+monitors=""
 
 current() { cat "$state" 2>/dev/null; }
+
+# Where the cursor is on its monitor: edge (top 2 px), bar (the rest of the
+# bar's height) or out. Fails when Hyprland doesn't answer.
+zone() {
+  if [[ -n ${WAYBAR_PEEK_ZONE:-} ]]; then
+    sh -c "$WAYBAR_PEEK_ZONE"
+    return
+  fi
+  local pos
+  [[ -n $monitors ]] || monitors=$(hyprctl -j monitors) || return 1
+  pos=$(hyprctl -j cursorpos) || return 1
+  jq -nr --argjson c "$pos" --argjson m "$monitors" --argjson h "$height" '
+    [$m[] | .scale as $s
+      | (if .transform % 2 == 1 then [.height, .width] else [.width, .height] end | map(. / $s)) as [$w, $mh]
+      | select(.x <= $c.x and $c.x < .x + $w and .y <= $c.y and $c.y < .y + $mh)
+      | $c.y - .y][0] as $dy
+    | if $dy == null then "out" elif $dy < 2 then "edge" elif $dy < $h then "bar" else "out" end'
+}
+
+hide() {
+  echo hide >"$state"
+  sh -c "$signal USR2"
+}
+
+tick() {
+  local z prev
+  z=$(zone) || return 1
+  prev=$(cat "$state.zone" 2>/dev/null)
+  echo "$z" >"$state.zone"
+  case $(current),$z in
+    hover,out) hide ;;
+    # Two ticks in a row on the edge, so passing over it (say, to a tab bar) doesn't.
+    hide,edge | ,edge)
+      [[ $prev == edge ]] || return 0
+      sh -c "$fullscreen" >/dev/null 2>&1 && return 0
+      echo hover >"$state"
+      sh -c "$signal USR1"
+      ;;
+  esac
+}
 
 case ${1:-} in
   show)
@@ -26,11 +76,27 @@ case ${1:-} in
     disown
     ;;
   hide)
-    echo hide >"$state"
-    sh -c "$signal USR2"
+    case $(zone) in
+      edge | bar) echo hover >"$state" ;; # the watcher hides it once the cursor leaves
+      *) hide ;;
+    esac
+    ;;
+  tick) tick ;;
+  watch)
+    # Replace the watcher a previous `hyprctl reload` started, so edits take effect.
+    old=$(cat "$state.pid" 2>/dev/null)
+    [[ -n $old && $(ps -o args= -p "$old" 2>/dev/null) == *"peek.sh watch"* ]] && kill "$old"
+    exec 9>"$state.lock"
+    flock -w 2 9 || exit 0
+    echo $$ >"$state.pid"
+    n=0
+    while sleep "${WAYBAR_PEEK_TICK:-0.2}"; do
+      ((n++ % 40 == 0)) && monitors="" # pick up monitor changes every few seconds
+      tick || exit 0                    # Hyprland is gone
+    done
     ;;
   *)
-    echo "usage: ${0##*/} show|hide" >&2
+    echo "usage: ${0##*/} show|hide|watch|tick" >&2
     exit 2
     ;;
 esac

@@ -1,4 +1,0 @@
-/* See-through black; Hyprland blurs what's behind it (layer rule in hypr.lua). */
-window#waybar {
-  background: rgba(0, 0, 0, 0.5);
-}

@@ -18,18 +18,16 @@ screen.
 
 ## Files
 
-| File                    | Purpose                                                  |
-| ----------------------- | -------------------------------------------------------- |
-| `config.jsonc`          | Modules and layout                                       |
-| `style.css`             | Layout, dimmed offline modules; imports one background   |
-| `backgrounds/black.css` | Solid black background (default)                         |
-| `backgrounds/blur.css`  | See-through black, blurred by Hyprland                   |
-| `hypr.lua`              | Hyprland side: Super peek binds, blur rule and autostart |
-| `scripts/peek.sh`       | `show` / `hide`, tracks state so toggles never invert    |
-| `scripts/workspaces.sh` | Workspace text from the Hyprland socket; `cycle N`       |
-| `scripts/tailscale.sh`  | Tailscale status as JSON                                 |
-| `scripts/wifi.sh`       | fuzzel menu over `nmcli`                                 |
-| `scripts/bluetooth.sh`  | fuzzel menu over `bluetoothctl`: power, scan, pair, join |
+| File                    | Purpose                                                   |
+| ----------------------- | --------------------------------------------------------- |
+| `config.jsonc`          | Modules and layout                                        |
+| `style.css`             | Background toggle (black or blur), dimmed offline modules |
+| `hypr.lua`              | Hyprland side: Super peek binds, blur rule and autostart  |
+| `scripts/peek.sh`       | `show` / `hide`, tracks state so toggles never invert     |
+| `scripts/workspaces.sh` | Workspace text from the Hyprland socket; `cycle N`        |
+| `scripts/tailscale.sh`  | Tailscale status as JSON                                  |
+| `scripts/wifi.sh`       | fuzzel menu over `nmcli`                                  |
+| `scripts/bluetooth.sh`  | fuzzel menu over `bluetoothctl`: power, scan, pair, join  |
 
 The dotfiles link this directory to `~/.config/waybar/` on every profile.
 
@@ -57,17 +55,29 @@ fullscreen window.
 
 ## Background
 
-The first rule in `style.css` picks the background:
+The first rule in `style.css` is the toggle. Keep one `background` line active
+and the other inside a comment:
 
 ```css
-@import "backgrounds/black.css"; /* solid black (default), nothing lit on OLED */
+window#waybar {
+  background: #000000; /* solid black */
+  /* background: rgba(0, 0, 0, 0.5); */ /* blur */
 ```
 
-Change it to `backgrounds/blur.css` for see-through black with the windows
-behind blurred, then restart Waybar: `pkill waybar; hyprctl reload` (SIGUSR2
-hides the bar here instead of reloading it). The blur itself is a Hyprland
-layer rule in `hypr.lua`; it only shows through a see-through background, and
+For blur, comment out the black line and uncomment the blur line, then restart
+Waybar: `pkill waybar; hyprctl reload` (SIGUSR2 hides the bar here instead of
+reloading it). Both lines active is fine (the last one wins); neither leaves
+the bar without a background. The blur itself is a Hyprland layer rule in
+`hypr.lua`; it only shows through a see-through background, and
 `ignore_alpha = 0` keeps a hidden bar from leaving a blurred strip.
+
+The backgrounds live in `style.css` itself, not in imported files: the dotfiles
+link one file at a time, so a new file only reaches `~/.config/waybar` after
+`./dotfiles.bash link`, and Waybar exits when an `@import` is missing. Waybar
+also exits on any CSS syntax error, such as a comment left half open. Then the
+autostart in `hypr.lua` starts it again without `style.css` and sends a
+notification, so the bar still shows (unstyled) until the error is fixed; run
+`waybar` in a terminal to see the error.
 
 ## Workspaces
 

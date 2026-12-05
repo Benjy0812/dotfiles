@@ -187,6 +187,30 @@ n=$(wc -l <"$T/sig")
 WAYBAR_PEEK_FULLSCREEN=true "$WB/peek.sh" show
 check "peek does not show over fullscreen" test "$(wc -l <"$T/sig")" -eq "$n"
 unset WAYBAR_PEEK_SIGNAL WAYBAR_PEEK_FULLSCREEN WAYBAR_PEEK_MAX
+# Waybar exits when style.css fails to load. Files are linked one by one, so an
+# @import'ed file can be missing from ~/.config/waybar after a pull.
+check "waybar style.css imports no other file" bash -c "! grep -q '@import' '$REPO/common/waybar/style.css'"
+# hypr.lua's autostart (run with stub waybar and notify-send): Waybar's exit 1 (style.css
+# doesn't parse) restarts it without the style; being killed (143) restarts nothing.
+if command -v lua >/dev/null; then
+  autostart=$(lua - "$REPO/common/waybar/hypr.lua" <<'EOF'
+local cmd
+hl = setmetatable({ exec_cmd = function(c) cmd = cmd or c end, dsp = { exec_cmd = function() end } },
+  { __index = function() return function() end end })
+dofile(arg[1]); io.write(cmd)
+EOF
+)
+  mkdir -p "$T/wbin"
+  printf '#!/bin/sh\necho "waybar $*" >>"%s/wb"\n[ "$1" = -s ] || exit "$WAYBAR_EXIT"\n' "$T" >"$T/wbin/waybar"
+  printf '#!/bin/sh\necho notified >>"%s/wb"\n' "$T" >"$T/wbin/notify-send"
+  chmod +x "$T/wbin/waybar" "$T/wbin/notify-send"
+  wb_run() { rm -f "$T/wb"; WAYBAR_EXIT=$1 PATH="$T/wbin:$PATH" sh -c "$autostart"; cat "$T/wb"; }
+  check "waybar with a broken style.css restarts unstyled and notifies" \
+    test "$(wb_run 1 | tr '\n' '|')" == "waybar |notified|waybar -s /dev/null|"
+  check "waybar killed is not restarted" test "$(wb_run 143 | tr '\n' '|')" == "waybar |"
+else
+  echo "  skip  waybar autostart (lua not installed)"
+fi
 render() { # expected-text json
   [[ $(printf '%s' "$2" | "$WB/workspaces.sh" render | jq -r .text) == "$1" ]]
 }

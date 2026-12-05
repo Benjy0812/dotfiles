@@ -12,7 +12,7 @@ tracked; everything else stays Omarchy's stock config.
 | `nvim/`                                                                                     | linked to `~/.config/nvim/`    | LazyVim; replaces the plain `common/nvim/init.lua`                                                                                   |
 | [`omarchy/plugins/benjy.solo-workspaces/`](omarchy/plugins/benjy.solo-workspaces/README.md) | `~/.config/omarchy/plugins/`   | Listed apps get a workspace to themselves, moved to the nearest empty one                                                            |
 | [`omarchy/plugins/benjy.workspaces/`](omarchy/plugins/benjy.workspaces/README.md)           | `~/.config/omarchy/plugins/`   | Workspace groups: 3 groups of 10 per monitor (`SUPER+PgDn/PgUp`), and a bar widget (clone of `omarchy.workspaces`) showing `G1`-`G3` |
-| [`omarchy/plugins/benjy.bar/`](omarchy/plugins/benjy.bar/README.md)                         | `~/.config/omarchy/plugins/`   | Auto-hiding bar for OLED (`omarchy.bar` + `bar.patch`): peeks on Super hold, top-edge hover and workspace switch                     |
+| [`omarchy/plugins/benjy.bar/`](omarchy/plugins/benjy.bar/README.md)                         | `~/.config/omarchy/plugins/`   | Old auto-hiding bar, kept for rollback; the bar is now Waybar ([`common/waybar/`](../../common/waybar/README.md))                    |
 | [`omarchy/plugins/benjy.oled-idle/`](omarchy/plugins/benjy.oled-idle/README.md)             | `~/.config/omarchy/plugins/`   | Screens off after 3 min idle and 15 s into the lock screen                                                                           |
 | `packages.txt`                                                                              | not linked                     | What `./dotfiles.bash bootstrap` installs                                                                                            |
 
@@ -26,7 +26,7 @@ to `machines/<host>/`.
 - Apps menu moved from `SUPER+ALT+SPACE` to `SUPER+D`
 - Norwegian keyboard layout, flat mouse acceleration, Bibata cursor
 - No window rounding, gaps or borders; blur behind see-through windows
-- Steam games tiled and kept awake, GitButler floating, tearing for Star Citizen
+- Steam games tiled and kept awake, tearing for Star Citizen
 - Floating windows left off every monitor are moved back
 - Loads `hypr/hosts/<hostname>.lua` and the plugins' Hyprland Lua
 
@@ -35,9 +35,16 @@ to `machines/<host>/`.
 ```sh
 ../../dotfiles.bash bootstrap   # new machine: packages, link, setup, doctor
 ../../dotfiles.bash link        # link common/ and this profile
-../../dotfiles.bash setup       # hyprland.lua hook, build benjy.bar (needs the links)
+../../dotfiles.bash setup       # hyprland.lua hook, hide Omarchy's bar (needs the links)
 ../../dotfiles.bash uninstall   # remove the hook; `unlink` removes the links
 ```
+
+The bar is Waybar from [`common/waybar/`](../../common/waybar/README.md),
+started by `custom.lua`. `setup` hides Omarchy's own bar so the two don't
+stack: `omarchy bar reset` selects the stock bar and `omarchy toggle bar on`
+sets `bar-off`, which hides it completely. `setup` still builds `benjy.bar`; to
+switch back, run `omarchy bar use benjy.bar` and restore its `dofile` line in
+`custom.lua`.
 
 Safe to run again; do so after `omarchy refresh hyprland`. Each file is its own
 link, so Omarchy's other files in `~/.config/hypr/` and `~/.config/omarchy/`

@@ -75,9 +75,9 @@ anyway), add only what differs, then `link -n` to preview and `link`.
 | `track PATH..`         | Move files or folders from `~/.config` into the profile and link them back. PATH is relative to `~/.config` or absolute under it. Commit afterwards.               |
 | `doctor`               | Report broken links into the repo, repo files that are not linked, and anything that would stop `link`. Exits 1 if something needs fixing.                         |
 | `snapshot`             | Copy per-machine files to `machines/<host>/`. Commit to keep them.                                                                                                 |
-| `setup`                | Omarchy: load `custom.lua` from `hyprland.lua` and build `benjy.bar`. Run after `link`; safe to repeat.                                                            |
+| `setup`                | Omarchy: load `custom.lua` from `hyprland.lua`, hide Omarchy's bar (Waybar replaces it) and build `benjy.bar` for rollback. Run after `link`; safe to repeat.      |
 | `uninstall`            | Omarchy: remove that hook. The links stay until `unlink`.                                                                                                          |
-| `bar-update`           | Omarchy: rebuild `benjy.bar` from the stock bar plus `bar.patch`. Stops, leaving the live bar alone, if the patch no longer applies.                               |
+| `bar-update`           | Omarchy: rebuild the old `benjy.bar` (kept for rollback) from the stock bar plus `bar.patch`. Stops, leaving the live bar alone, if the patch no longer applies.   |
 | `bar-save`             | Omarchy: save edits to the live `benjy.bar/Bar.qml` as `bar.patch`.                                                                                                |
 | `rebuild [-n]`         | NixOS: `nixos-rebuild switch` for this repo's flake (`-n`: dry-build).                                                                                             |
 | `profile [NAME\|auto]` | Show the active profile, or save a choice for this machine.                                                                                                        |
@@ -86,8 +86,8 @@ On a profile with a `nix/` folder, `link`, `adopt` and `unlink` refuse and point
 
 ## Everyday work
 
-- **See what changed:** `but status` / `but diff` (or `git status`, `git diff`).
-- **Throw a tweak away:** `but discard <id>` (or `git restore <file>`).
+- **See what changed:** `git status`, `git diff`.
+- **Throw a tweak away:** `git restore <file>`.
 - **Get changes from another machine:** pull, then `./dotfiles.bash link`.
 - **Something looks off:** `./dotfiles.bash doctor`.
 - **Before committing:** `./tests.bash`.
@@ -105,9 +105,12 @@ only profiles that exist can match). `profile auto` goes back to detection.
   loaded from `~/.config/hypr/hyprland.lua` (`setup` adds that line). It loads
   `hypr/hosts/<hostname>.lua` (monitors, HDR) and each plugin's Hyprland Lua.
 - Plugins live in `omarchy/plugins/` and are linked into `~/.config/omarchy/plugins/`.
-- `benjy.bar` keeps only its own files and `bar.patch` in the repo; `setup` and
-  `bar-update` build the rest from Omarchy's bar. After an Omarchy update, run
-  `bar-update`.
+- The bar is Waybar ([common/waybar](../common/waybar/README.md)), started by
+  `custom.lua`. `setup` hides Omarchy's own bar (`omarchy bar reset`, then
+  `omarchy toggle bar on`).
+- `benjy.bar` is the old bar, kept for rollback. It keeps only its own files and
+  `bar.patch` in the repo; `setup` and `bar-update` build the rest from
+  Omarchy's bar. After an Omarchy update, run `bar-update`.
 - More in [profiles/omarchy/README.md](../profiles/omarchy/README.md).
 
 ## NixOS

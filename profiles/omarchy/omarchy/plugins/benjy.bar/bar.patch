@@ -1,6 +1,6 @@
 --- a/Bar.qml
 +++ b/Bar.qml
-@@ -41,7 +41,11 @@
+@@ -41,7 +41,12 @@
    // Mirrors the on-disk `bar-off` flag so the user can hide the bar without
    // killing the entire shell. Hidden panels stay mapped but park off-screen
    // without an exclusion zone; updated by the FileView watcher further down.
@@ -10,19 +10,30 @@
 +  property bool barPeek: false
 +  property string peekScreen: ""   // "" = every screen
 +  readonly property bool barHidden: barOff && !barPeek
++  property var benjyConfig: ({})   // benjy: shell.json bar section with bar.json on top (BarFile.qml)
    readonly property bool sessionLocked: !!(root.shell && root.shell.sessionLocked)
    property string home: Quickshell.env("HOME")
    property string stateHome: home + "/.local/state"
-@@ -1782,6 +1786,8 @@
+@@ -833,6 +838,8 @@
+ 
+   function applyBarConfig() {
+     var config = Util.isPlainObject(barConfig) ? barConfig : fallbackBarConfig
++    if (barFile) config = barFile.merge(config)   // benjy: bar.json wins over shell.json
++    benjyConfig = config
+ 
+     position = normalizePosition(config.position)
+     // opaque, glassy or none; a config from before background says
+@@ -1782,6 +1789,9 @@
      onTriggered: if (!root.targetTooltipHovered(root.tooltipTarget)) root.hideTooltip(root.tooltipTarget)
    }
  
 +  AutoHide { bar: root }   // benjy: auto-hide for OLED
++  BarFile { id: barFile; bar: root }   // benjy: settings from bar.json
 +
    // Presence of the `bar-off` flag = bar hidden. Watching the parent toggles
    // directory because FileView can't observe a file that doesn't exist yet,
    // and the flag is created/removed by `omarchy-toggle-bar`.
-@@ -1789,7 +1795,7 @@
+@@ -1789,7 +1799,7 @@
      id: barHiddenProbe
      running: true
      command: ["bash", "-c", "[[ -f $HOME/.local/state/omarchy/toggles/bar-off ]] && echo yes || echo no"]
@@ -31,7 +42,7 @@
    }
    FileView {
      path: root.home + "/.local/state/omarchy/toggles"
-@@ -1958,7 +1964,7 @@
+@@ -1958,7 +1968,7 @@
      visible: cutoutWaitOver || !cutoutPending
      // An explicit zone instead of Auto, so it moves with the surface's
      // thickness in the same commit (settle below).
@@ -40,7 +51,7 @@
      exclusiveZone: surfaceThickness
  
      // sameWindow, not identity: the drag records the QsWindow interface of
-@@ -1968,12 +1974,13 @@
+@@ -1968,12 +1978,13 @@
  
      // Parked by its whole thickness, so none of it stays on screen however
      // thick a notch floor makes it.

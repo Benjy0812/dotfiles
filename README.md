@@ -34,19 +34,19 @@ The live file is the repo file, so an edit in `~/.config` is a change in this
 repo. Folders in `~/.config` stay real folders, so files you do not track stay
 untouched.
 
-| Command                  | What it does                                                         |
-| ------------------------ | -------------------------------------------------------------------- |
-| `bootstrap`              | New machine: packages, `link`, `setup`, `doctor`                     |
-| `link [-n]`              | Link `common/` and the profile (`-n`: dry run)                       |
-| `adopt`                  | First run: move existing `~/.config` files into the repo, then link  |
-| `unlink`                 | Remove the links                                                     |
-| `track PATH..`           | Move a `~/.config` file into the profile and link it back            |
-| `doctor`                 | Broken links, unlinked repo files, link conflicts                    |
-| `snapshot`               | Back up per-machine files (`shell.json`...) to `machines/<host>/`    |
-| `setup`, `uninstall`     | Omarchy: add or remove the Hyprland hook; `setup` builds `benjy.bar` |
-| `bar-update`, `bar-save` | Omarchy: rebuild `benjy.bar` from stock + `bar.patch`, or save edits |
-| `rebuild [-n]`           | NixOS: rebuild from this repo's flake                                |
-| `profile [NAME\|auto]`   | Show or set this machine's profile                                   |
+| Command                  | What it does                                                          |
+| ------------------------ | --------------------------------------------------------------------- |
+| `bootstrap`              | New machine: packages, `link`, `setup`, `doctor`                      |
+| `link [-n]`              | Link `common/` and the profile (`-n`: dry run)                        |
+| `adopt`                  | First run: move existing `~/.config` files into the repo, then link   |
+| `unlink`                 | Remove the links                                                      |
+| `track PATH..`           | Move a `~/.config` file into the profile and link it back             |
+| `doctor`                 | Broken links, unlinked repo files, link conflicts                     |
+| `snapshot`               | Back up per-machine files (`shell.json`...) to `machines/<host>/`     |
+| `setup`, `uninstall`     | Omarchy: add or remove the Hyprland hook; `setup` hides Omarchy's bar |
+| `bar-update`, `bar-save` | Omarchy: rebuild the old `benjy.bar` (rollback), or save its edits    |
+| `rebuild [-n]`           | NixOS: rebuild from this repo's flake                                 |
+| `profile [NAME\|auto]`   | Show or set this machine's profile                                    |
 
 Full guide: [docs/usage.md](docs/usage.md). Tests: `./tests.bash` (CI runs it too).
 

@@ -8,7 +8,7 @@ import "AutoHideModel.js" as Model
 // Peeks set bar.barPeek in-process; the bar overlays windows meanwhile, so
 // nothing reflows. Reveal: hold Super (binds in bar.lua next to this file),
 // rest the cursor on the top edge, or switch workspace.
-// shell.json `bar.autoHideMonitors`: "focused" (default) peeks only the focused
+// bar.json (or shell.json) `autoHideMonitors`: "focused" (default) peeks only the focused
 // monitor (or the one under the cursor for hover); "all" peeks every monitor.
 // No peeks over fullscreen windows: the bar stays under them.
 Item {
@@ -17,7 +17,7 @@ Item {
 
   readonly property bool active: bar.barOff
   property var st: ({ shown: false, edgeSince: 0, hideAt: 0, screen: "" })
-  readonly property bool all: bar.barConfig && bar.barConfig.autoHideMonitors === "all"
+  readonly property bool all: bar.benjyConfig.autoHideMonitors === "all"
   property bool held: false
   property real sentAt: 0   // when the cursor request was written
 
@@ -49,7 +49,7 @@ Item {
   }
 
   function panelOpen() {
-    var layout = bar.barConfig && bar.barConfig.layout
+    var layout = bar.benjyConfig.layout
     if (!layout || !bar.shell) return false
     for (var sec in layout) {
       var list = layout[sec] || []

@@ -107,16 +107,8 @@ hl.config({
 hl.config({ general = { allow_tearing = true } })
 hl.window_rule({ match = { class = "starcitizen.exe" }, immediate = true })
 
--- Flatpak apps (Bottles, GitButler) in the app launcher
+-- Flatpak apps (Bottles) in the app launcher
 hl.env("XDG_DATA_DIRS", os.getenv("HOME") .. "/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/usr/local/share:/usr/share")
-
--- GitButler: open floating and centered at its default size. Class is
--- gitbutler-tauri today; com.gitbutler.app if the GTK app ID takes over.
-o.window("^(gitbutler-tauri|com\\.gitbutler\\.app)$", {
-  float = true,
-  center = true,
-  size = { 1160, 720 },
-})
 
 -- Steam games: controller input doesn't reset Wayland idle, so keep the
 -- screen on while a game is fullscreen (Omarchy only covers the Steam client).
@@ -130,7 +122,8 @@ hl.env("GDK_SCALE", "1")
 -- Shell plugins with Hyprland-side code (moved here from hypr/autostart.lua).
 dofile(os.getenv("HOME") .. "/.config/omarchy/plugins/benjy.solo-workspaces/solo-workspaces.lua")
 dofile(os.getenv("HOME") .. "/.config/omarchy/plugins/benjy.workspaces/workspaces.lua")
-dofile(os.getenv("HOME") .. "/.config/omarchy/plugins/benjy.bar/bar.lua")
+-- Waybar (common/waybar): started here, shown while Super is held.
+dofile(os.getenv("HOME") .. "/.config/waybar/hypr.lua")
 
 -- Floating windows left off every monitor (one unplugged or moved, or an app
 -- reopening where it last was) are centered on the monitor they belong to.
@@ -166,3 +159,6 @@ do
   local exists = io.open(path)
   if host and exists then exists:close(); dofile(path) end
 end
+
+-- No titlebars (Omarchy hyprbars) on any window.
+hl.window_rule({ match = { class = ".*" }, ["hyprbars:no_bar"] = true })

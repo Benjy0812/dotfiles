@@ -203,7 +203,8 @@ EOF
   mkdir -p "$T/wbin"
   printf '#!/bin/sh\necho "waybar $*" >>"%s/wb"\n[ "$1" = -s ] || exit "$WAYBAR_EXIT"\n' "$T" >"$T/wbin/waybar"
   printf '#!/bin/sh\necho notified >>"%s/wb"\n' "$T" >"$T/wbin/notify-send"
-  chmod +x "$T/wbin/waybar" "$T/wbin/notify-send"
+  printf '#!/bin/sh\nexit 1\n' >"$T/wbin/pgrep" # a real running Waybar would skip the autostart
+  chmod +x "$T/wbin/waybar" "$T/wbin/notify-send" "$T/wbin/pgrep"
   wb_run() { rm -f "$T/wb"; WAYBAR_EXIT=$1 PATH="$T/wbin:$PATH" sh -c "$autostart"; cat "$T/wb"; }
   check "waybar with a broken style.css restarts unstyled and notifies" \
     test "$(wb_run 1 | tr '\n' '|')" == "waybar |notified|waybar -s /dev/null|"

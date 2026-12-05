@@ -155,24 +155,37 @@ for p in "$REPO"/profiles/*/; do
   [[ -d $REPO/profiles/$p/nix ]] && continue # deployed by home-manager, not stow
   check "profile $p links cleanly (dry run)" env HOME="$T/dry-$p" DOTFILES_PROFILE="$p" "$SRC" link -n
 done
-# Waybar scripts (common/waybar): peek.sh with a stub signal that counts, workspaces.sh render on fake hyprctl JSON.
+# Waybar scripts (common/waybar): peek.sh with a stub that logs signals, workspaces.sh render on fake hyprctl JSON.
+# config.jsonc maps USR1 to show and USR2 to hide, so the last signal is the bar's state.
 WB=$REPO/common/waybar/scripts
-export XDG_RUNTIME_DIR=$T/run WAYBAR_PEEK_SIGNAL="echo x >>'$T/sig'" WAYBAR_PEEK_FULLSCREEN=false WAYBAR_PEEK_MAX=0.2
+export XDG_RUNTIME_DIR=$T/run WAYBAR_PEEK_SIGNAL="echo >>'$T/sig'" WAYBAR_PEEK_FULLSCREEN=false WAYBAR_PEEK_MAX=1
 mkdir -p "$XDG_RUNTIME_DIR"
-signals() { test "$(cat "$T/sig" 2>/dev/null | wc -l)" -eq "$1"; }
+bar() { test "$(tail -n1 "$T/sig" 2>/dev/null)" == "$1"; }
+check "waybar config maps SIGUSR1 to show, SIGUSR2 to hide" \
+  test "$(grep -cE '"on-sigusr1": "show"|"on-sigusr2": "hide"' "$REPO/common/waybar/config.jsonc")" -eq 2
 rm -f "$T/sig"
 "$WB/peek.sh" show
-"$WB/peek.sh" show
-check "peek show signals once" signals 1
+check "peek show shows the bar" bar USR1
 "$WB/peek.sh" hide
 "$WB/peek.sh" hide
-check "peek hide signals once more, not twice" signals 2
+check "peek hide hides the bar, even twice" bar USR2
+# A quick tap: the release's hide runs while the show is still checking fullscreen.
+WAYBAR_PEEK_FULLSCREEN="sleep 0.3; false" "$WB/peek.sh" show &
+sleep 0.1
+"$WB/peek.sh" hide
+wait
+check "peek tap released before the show leaves the bar hidden" bar USR2
 "$WB/peek.sh" show
-sleep 0.6
-check "peek hides itself after WAYBAR_PEEK_MAX" signals 4
-check "peek state is hide after the safety hide" test "$(cat "$XDG_RUNTIME_DIR/waybar-peek")" == hide
+"$WB/peek.sh" hide
+sleep 0.5
+"$WB/peek.sh" show
+sleep 0.7 # past the first peek's safety hide
+check "peek safety hide of an old peek leaves a new one shown" bar USR1
+sleep 0.6 # past the second peek's safety hide
+check "peek hides itself after WAYBAR_PEEK_MAX" bar USR2
+n=$(wc -l <"$T/sig")
 WAYBAR_PEEK_FULLSCREEN=true "$WB/peek.sh" show
-check "peek does not show over fullscreen" signals 4
+check "peek does not show over fullscreen" test "$(wc -l <"$T/sig")" -eq "$n"
 unset WAYBAR_PEEK_SIGNAL WAYBAR_PEEK_FULLSCREEN WAYBAR_PEEK_MAX
 render() { # expected-text json
   [[ $(printf '%s' "$2" | "$WB/workspaces.sh" render | jq -r .text) == "$1" ]]

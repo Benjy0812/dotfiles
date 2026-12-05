@@ -1,11 +1,15 @@
 // Waybar: own bar, independent of any desktop shell. See README.md.
-// Starts hidden; scripts/peek.sh toggles it (SIGUSR1) while Super is held.
+// Starts hidden; scripts/peek.sh shows it (SIGUSR1) while Super is held and
+// hides it (SIGUSR2) on release. Not the default toggle/reload: a toggle that
+// gets out of step leaves the bar shown for good.
 {
   "layer": "overlay",
   "position": "top",
   "height": 26,
   "exclusive": false,
   "start_hidden": true,
+  "on-sigusr1": "show",
+  "on-sigusr2": "hide",
 
   "modules-left": ["custom/workspaces"],
   "modules-center": ["clock"],

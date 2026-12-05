@@ -1,4 +1,7 @@
-/* OLED: pure black, no borders. */
+/* OLED: no borders. Background: import one file from backgrounds/
+   (black.css = solid black, blur.css = blurred see-through). */
+@import "backgrounds/black.css";
+
 * {
   font-family: "JetBrainsMono Nerd Font";
   font-size: 12px;
@@ -8,7 +11,6 @@
 }
 
 window#waybar {
-  background: #000000;
   color: #e0e0e0;
 }
 

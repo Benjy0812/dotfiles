@@ -6,7 +6,7 @@ set -uo pipefail
 
 notify() { notify-send -a Wi-Fi -i network-wireless "Wi-Fi" "$1"; }
 
-menu() { fuzzel --dmenu --index --prompt "${1:-Wi-Fi: }"; }
+menu() { "$(dirname -- "$0")/menu.sh" --index --prompt '󰤨  ' --placeholder Wi-Fi; }
 
 radio_on() { [[ $(nmcli radio wifi) == enabled ]]; }
 
@@ -30,10 +30,13 @@ load_networks() {
     SSIDS+=("$ssid")
     SECS+=("$sec")
     ACTIVE+=("$([[ $inuse == '*' ]] && echo 1)")
-    local lock=' ' mark=' '
-    [[ -n $sec && $sec != -- ]] && lock='󰌾'
-    [[ $inuse == '*' ]] && mark='✓'
-    LINES+=("$(printf '%s %3s%% %s  %s' "$mark" "$signal" "$lock" "$ssid")")
+    local bars='󰤟' lock='' mark=''
+    ((signal >= 25)) && bars='󰤢'
+    ((signal >= 50)) && bars='󰤥'
+    ((signal >= 75)) && bars='󰤨'
+    [[ -n $sec && $sec != -- ]] && lock='  󰌾'
+    [[ $inuse == '*' ]] && mark='  ✓'
+    LINES+=("$bars  $ssid$lock$mark")
   done < <(nmcli -t -e no -f IN-USE,SIGNAL,SECURITY,SSID dev wifi list --rescan no |
     sort -t: -k1,1r -k2,2nr)
 }
@@ -49,7 +52,7 @@ connect() {
     out=$(nmcli dev wifi connect "$ssid" 2>&1)
     rc=$?
   else
-    pass=$(fuzzel --dmenu --password --prompt 'Password: ' --lines 0 </dev/null) || return 0
+    pass=$("$(dirname -- "$0")/menu.sh" --password --prompt '󰌾  ' --placeholder "Password for $ssid" --lines 0 </dev/null) || return 0
     [[ -z $pass ]] && return 0
     out=$(nmcli dev wifi connect "$ssid" password "$pass" 2>&1)
     rc=$?
@@ -74,10 +77,10 @@ disconnect() {
 
 entries() {
   if radio_on; then
-    printf '%s\n' '⭘ Wi-Fi off' '↻ Rescan'
+    printf '%s\n' '󰤮  Wi-Fi off' '󰑐  Rescan'
     printf '%s\n' "${LINES[@]}"
   else
-    printf '%s\n' '⭘ Wi-Fi on'
+    printf '%s\n' '󰤨  Wi-Fi on'
   fi
 }
 

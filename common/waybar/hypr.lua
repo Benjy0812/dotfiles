@@ -2,6 +2,16 @@
 -- Super key is held. Plain Hyprland Lua (no Omarchy helpers), so any Lua
 -- Hyprland config can load it:
 --   dofile(os.getenv("HOME") .. "/.config/waybar/hypr.lua")
+
+-- Autostart, first so nothing below can keep the bar from starting. This file
+-- re-runs on every `hyprctl reload`, so only start Waybar when it isn't
+-- running. Waybar exits with 1 when style.css doesn't parse (a half-done edit
+-- of the background toggle); then it restarts without the style, so the bar
+-- still works, and says so.
+hl.exec_cmd("command -v waybar >/dev/null && ! pgrep -x waybar >/dev/null && { waybar; [ $? -eq 1 ] || exit;"
+  .. " notify-send -u critical Waybar 'style.css has an error; running without it. Run waybar in a terminal to see it.';"
+  .. " exec waybar -s /dev/null; }")
+
 local peek = os.getenv("HOME") .. "/.config/waybar/scripts/peek.sh"
 
 -- Press: a bind that doesn't eat the key, so other Super binds still work.
@@ -18,11 +28,7 @@ hl.on("input.keyboard.key", function(keycode, _, state)
   end
 end)
 
--- Blur behind the bar, seen only with the see-through background
--- (backgrounds/blur.css). ignore_alpha 0 skips fully transparent pixels, so a
--- hidden bar (opacity 0) leaves no blurred strip behind.
+-- Blur behind the bar, seen only with the see-through background in
+-- style.css. ignore_alpha 0 skips fully transparent pixels, so a hidden bar
+-- (opacity 0) leaves no blurred strip behind.
 hl.layer_rule({ match = { namespace = "^waybar$" }, blur = true, ignore_alpha = 0 })
-
--- Autostart. This file re-runs on every `hyprctl reload`, so only start Waybar
--- when it isn't running.
-hl.exec_cmd("command -v waybar >/dev/null && ! pgrep -x waybar >/dev/null && exec waybar")

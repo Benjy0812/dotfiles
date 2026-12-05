@@ -1,4 +1,0 @@
-/* Solid black: nothing lit behind the bar on OLED. */
-window#waybar {
-  background: #000000;
-}

@@ -1,6 +1,11 @@
-/* OLED: no borders. Background: import one file from backgrounds/
-   (black.css = solid black, blur.css = blurred see-through). */
-@import "backgrounds/black.css";
+/* OLED, no borders. Background toggle: keep one background line active and
+   wrap the other in a comment. blur = see-through black, with the windows
+   behind blurred by Hyprland (layer rule in hypr.lua). */
+window#waybar {
+  background: #000000; /* solid black */
+  /* background: rgba(0, 0, 0, 0.5); */ /* blur */
+  color: #e0e0e0;
+}
 
 * {
   font-family: "JetBrainsMono Nerd Font";
@@ -8,10 +13,6 @@
   border: none;
   border-radius: 0;
   min-height: 0;
-}
-
-window#waybar {
-  color: #e0e0e0;
 }
 
 tooltip {

@@ -152,11 +152,14 @@ fi
 while :; do
   layout
   # fuzzel's errors go to stderr (fd 3); bash's "Terminated" when another menu
-  # closes this one doesn't.
+  # closes this one doesn't. --no-exit-on-keyboard-focus-loss: with Hyprland's
+  # focus-follows-mouse, moving the mouse over a window took focus and closed
+  # the menu; clicks outside close it instead (--click).
   { printf '%s\n' "$input" | ${WAYBAR_MENU_FUZZEL:-fuzzel} --dmenu --config /dev/null --namespace waybar-menu \
     --font 'JetBrainsMono Nerd Font:pixelsize=12' --line-height 28 --width "$cols" \
     --lines 14 --minimal-lines --horizontal-pad "$pad" --vertical-pad "$pad" --inner-pad 8 \
     --prompt '  ' --placeholder Search \
+    --no-exit-on-keyboard-focus-loss \
     --background-color "000000$alpha" --text-color e0e0e0ff --message-color ffffffff \
     --prompt-color 888888ff --input-color ffffffff --placeholder-color 666666ff \
     --match-color ffffffff --selection-color ffffff1f --selection-text-color ffffffff \

@@ -1,12 +1,17 @@
 #!/usr/bin/env bash
 # Bluetooth menu for Waybar: fuzzel over bluetoothctl, result via notify-send.
-#   bluetooth.sh          open the menu
+#   bluetooth.sh          open the menu: known devices at once and a Scanning…
+#                         row; the menu reopens with what the scan found
 #   bluetooth.sh --list   print the menu entries and exit (no fuzzel, no changes)
+#   bluetooth.sh --scan   scan for WAYBAR_BT_SCAN s (8), then print the entries
+#                         with their keys (for menu.sh --refresh)
+# Entries are "text<TAB>key" (key: power, dev:<MAC>, scanning); fuzzel shows
+# the text and prints the key, so a choice still holds after the list changed.
 set -uo pipefail
 
 notify() { notify-send -a Bluetooth -i bluetooth "Bluetooth" "$1"; }
 
-menu() { "$(dirname -- "$0")/menu.sh" --id bluetooth --header "$(header)" --index; }
+menu() { "$(dirname -- "$0")/menu.sh" --id bluetooth --header "$(header)" "$@" --with-nth=1 --match-nth=1 --accept-nth=2; }
 
 # The menu's title row: power and connected devices.
 header() {
@@ -25,7 +30,7 @@ powered() { bluetoothctl show 2>/dev/null | grep -q 'Powered: yes'; }
 macs() { bluetoothctl devices "$@" 2>/dev/null | awk '$1 == "Device" { print $2 }'; }
 
 # Fills MACS/STATE/LINES. STATE: connected | paired | new. Connected first, then paired, then new.
-MACS=() STATE=() LINES=()
+MACS=() STATE=() LINES=() NAMES=()
 load_devices() {
   local mac name rank kind
   declare -A paired=() connected=()
@@ -38,6 +43,7 @@ load_devices() {
       *) kind=new LINES+=("󰐕  $name  ($mac)") ;;
     esac
     MACS+=("$mac")
+    NAMES+=("$name")
     STATE+=("$kind")
   done < <(
     bluetoothctl devices 2>/dev/null | while read -r word mac name; do
@@ -66,41 +72,49 @@ run() {
   return 1
 }
 
-entries() {
+entries() { # [scanning]
+  local i
   if powered; then
-    printf '%s\n' '󰂲  Power off' '󰑐  Scan 10 s'
-    ((${#LINES[@]})) && printf '%s\n' "${LINES[@]}"
+    printf '%s\t%s\n' '󰂲  Power off' power
+    for i in "${!MACS[@]}"; do printf '%s\tdev:%s\n' "${LINES[i]}" "${MACS[i]}"; done
+    [[ ${1:-} == scanning ]] && printf '%s\t%s\n' '󰑐  Scanning…' scanning
   else
-    printf '%s\n' '󰂯  Power on'
+    printf '%s\t%s\n' '󰂯  Power on' power
   fi
+  return 0
 }
 
 main() {
-  [[ ${1:-} == --list ]] || "$(dirname -- "$0")/menu.sh" --claim bluetooth || return 0
-  powered && load_devices
-  if [[ ${1:-} == --list ]]; then
-    entries
-    return 0
-  fi
-  local i
-  i=$(entries | menu) || return 0
-  [[ -z $i ]] && return 0
-  if ! powered; then
-    run "Powered on" "Could not power on" power on
-    return 0
-  fi
-  case $i in
-    0) run "Powered off" "Could not power off" power off ;;
-    1)
-      notify "Scanning for 10 s…"
-      bluetoothctl --timeout 10 scan on >/dev/null 2>&1
-      exec "$0"
+  case ${1:-} in
+    --list | --scan)
+      [[ $1 == --scan ]] && bluetoothctl --timeout "${WAYBAR_BT_SCAN:-8}" scan on >/dev/null 2>&1
+      powered && load_devices
+      if [[ $1 == --list ]]; then entries | cut -f1; else entries; fi
+      return 0
       ;;
-    *)
-      local n=$((i - 2)) mac name
-      mac=${MACS[n]}
-      name=${LINES[n]#? }
-      name=${name%  (*}
+  esac
+  "$(dirname -- "$0")/menu.sh" --claim bluetooth || return 0
+  local key n
+  if powered; then
+    load_devices
+    key=$(entries scanning | menu --refresh "'$0' --scan") || return 0
+  else
+    key=$(entries | menu) || return 0
+  fi
+  case $key in
+    power)
+      if powered; then
+        run "Powered off" "Could not power off" power off
+      else
+        run "Powered on" "Could not power on" power on
+      fi
+      ;;
+    dev:*)
+      MACS=() STATE=() LINES=()
+      load_devices # the scan may have changed the list since it opened
+      for n in "${!MACS[@]}"; do [[ ${MACS[n]} == "${key#dev:}" ]] && break; done
+      [[ ${MACS[n]:-} == "${key#dev:}" ]] || return 0
+      local mac=${MACS[n]} name=${NAMES[n]}
       case ${STATE[n]} in
         connected) run "Disconnected $name" "Could not disconnect $name" disconnect "$mac" ;;
         paired) run "Connected $name" "Could not connect $name" connect "$mac" ;;

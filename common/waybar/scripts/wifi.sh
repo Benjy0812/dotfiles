@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
 # Wi-Fi menu for Waybar: fuzzel over nmcli, result via notify-send.
-#   wifi.sh          open the menu
+#   wifi.sh          open the menu: known networks at once and a Scanning… row;
+#                    the menu reopens with the scan's results (menu.sh --refresh)
 #   wifi.sh --list   print the menu entries and exit (no fuzzel, no changes)
+#   wifi.sh --scan   scan, then print the entries with their keys (for --refresh)
+# Entries are "text<TAB>key" (key: radio, net:<SSID>, scanning); fuzzel shows
+# the text and prints the key, so a choice still holds after the list changed.
 set -uo pipefail
 
 notify() { notify-send -a Wi-Fi -i network-wireless "Wi-Fi" "$1"; }
 
-menu() { "$(dirname -- "$0")/menu.sh" --id wifi --header "$(header)" --index; }
+menu() { "$(dirname -- "$0")/menu.sh" --id wifi --header "$(header)" "$@" --with-nth=1 --match-nth=1 --accept-nth=2; }
 
 # The menu's title row: the network in use, if any.
 header() {
@@ -85,43 +89,56 @@ disconnect() {
   fi
 }
 
-entries() {
+entries() { # [scanning]
+  local i
   if radio_on; then
-    printf '%s\n' '󰤮  Wi-Fi off' '󰑐  Rescan'
-    printf '%s\n' "${LINES[@]}"
+    printf '%s\t%s\n' '󰤮  Wi-Fi off' radio
+    for i in "${!SSIDS[@]}"; do printf '%s\tnet:%s\n' "${LINES[i]}" "${SSIDS[i]}"; done
+    [[ ${1:-} == scanning ]] && printf '%s\t%s\n' '󰑐  Scanning…' scanning
   else
-    printf '%s\n' '󰤨  Wi-Fi on'
+    printf '%s\t%s\n' '󰤨  Wi-Fi on' radio
   fi
+  return 0
 }
 
 main() {
-  radio_on && load_networks
-  if [[ ${1:-} == --list ]]; then
-    entries
-    return 0
-  fi
-  local i
-  i=$(entries | menu) || return 0
-  [[ -z $i ]] && return 0
-  if ! radio_on; then
-    nmcli radio wifi on && notify "Wi-Fi on"
-    return 0
-  fi
-  case $i in
-    0) nmcli radio wifi off && notify "Wi-Fi off" ;;
-    1)
-      notify "Scanning…"
-      nmcli dev wifi rescan 2>/dev/null
-      sleep 2
-      exec "$0"
+  case ${1:-} in
+    --list | --scan)
+      # --rescan yes waits for the scan.
+      [[ $1 == --scan ]] && nmcli -t dev wifi list --rescan yes >/dev/null 2>&1
+      radio_on && load_networks
+      if [[ $1 == --list ]]; then entries | cut -f1; else entries; fi
+      return 0
       ;;
-    *)
-      local n=$((i - 2))
-      if [[ -n ${ACTIVE[n]} ]]; then
-        disconnect "${SSIDS[n]}"
+  esac
+  "$(dirname -- "$0")/menu.sh" --claim wifi || return 0
+  local key i
+  if radio_on; then
+    load_networks
+    key=$(entries scanning | menu --refresh "'$0' --scan") || return 0
+  else
+    key=$(entries | menu) || return 0
+  fi
+  case $key in
+    radio)
+      if radio_on; then
+        nmcli radio wifi off && notify "Wi-Fi off"
       else
-        connect "${SSIDS[n]}" "${SECS[n]}"
+        nmcli radio wifi on && notify "Wi-Fi on"
       fi
+      ;;
+    net:*)
+      SSIDS=() SECS=() ACTIVE=() LINES=()
+      load_networks # the scan may have changed the list since it opened
+      for i in "${!SSIDS[@]}"; do
+        [[ ${SSIDS[i]} == "${key#net:}" ]] || continue
+        if [[ -n ${ACTIVE[i]} ]]; then
+          disconnect "${SSIDS[i]}"
+        else
+          connect "${SSIDS[i]}" "${SECS[i]}"
+        fi
+        return 0
+      done
       ;;
   esac
 }

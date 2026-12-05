@@ -21,8 +21,10 @@ screen.
 | File                    | Purpose                                                  |
 | ----------------------- | -------------------------------------------------------- |
 | `config.jsonc`          | Modules and layout                                       |
-| `style.css`             | Black background, dimmed offline modules                 |
-| `hypr.lua`              | Hyprland side: Super peek bindings and autostart         |
+| `style.css`             | Layout, dimmed offline modules; imports one background   |
+| `backgrounds/black.css` | Solid black background (default)                         |
+| `backgrounds/blur.css`  | See-through black, blurred by Hyprland                   |
+| `hypr.lua`              | Hyprland side: Super peek binds, blur rule and autostart |
 | `scripts/peek.sh`       | `show` / `hide`, tracks state so toggles never invert    |
 | `scripts/workspaces.sh` | Workspace text from the Hyprland socket; `cycle N`       |
 | `scripts/tailscale.sh`  | Tailscale status as JSON                                 |
@@ -52,6 +54,20 @@ keeps the latest request in `$XDG_RUNTIME_DIR/waybar-peek`, so a quick tap
 whose release arrives before the show doesn't leave the bar up. If a key
 release is lost, the bar hides itself after 5 s. It never shows over a
 fullscreen window.
+
+## Background
+
+The first rule in `style.css` picks the background:
+
+```css
+@import "backgrounds/black.css"; /* solid black (default), nothing lit on OLED */
+```
+
+Change it to `backgrounds/blur.css` for see-through black with the windows
+behind blurred, then restart Waybar: `pkill waybar; hyprctl reload` (SIGUSR2
+hides the bar here instead of reloading it). The blur itself is a Hyprland
+layer rule in `hypr.lua`; it only shows through a see-through background, and
+`ignore_alpha = 0` keeps a hidden bar from leaving a blurred strip.
 
 ## Workspaces
 

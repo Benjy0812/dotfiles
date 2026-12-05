@@ -18,6 +18,11 @@ hl.on("input.keyboard.key", function(keycode, _, state)
   end
 end)
 
+-- Blur behind the bar, seen only with the see-through background
+-- (backgrounds/blur.css). ignore_alpha 0 skips fully transparent pixels, so a
+-- hidden bar (opacity 0) leaves no blurred strip behind.
+hl.layer_rule({ match = { namespace = "^waybar$" }, blur = true, ignore_alpha = 0 })
+
 -- Autostart. This file re-runs on every `hyprctl reload`, so only start Waybar
 -- when it isn't running.
 hl.exec_cmd("command -v waybar >/dev/null && ! pgrep -x waybar >/dev/null && exec waybar")

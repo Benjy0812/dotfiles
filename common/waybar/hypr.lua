@@ -19,6 +19,5 @@ hl.on("input.keyboard.key", function(keycode, _, state)
 end)
 
 -- Autostart. This file re-runs on every `hyprctl reload`, so only start Waybar
--- when it isn't running; a fresh start is hidden, so reset the peek state.
-hl.exec_cmd("command -v waybar >/dev/null && ! pgrep -x waybar >/dev/null"
-  .. " && { rm -f \"${XDG_RUNTIME_DIR:-/tmp}/waybar-peek\"; exec waybar; }")
+-- when it isn't running.
+hl.exec_cmd("command -v waybar >/dev/null && ! pgrep -x waybar >/dev/null && exec waybar")

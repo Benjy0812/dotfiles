@@ -45,9 +45,11 @@ Super press and release to `peek.sh`.
 ## Auto-hide
 
 Waybar starts hidden (`start_hidden`) as an overlay that reserves no space.
-Holding Super shows it; releasing hides it. Waybar's only control is SIGUSR1
-(toggle), so `peek.sh` records the state in
-`$XDG_RUNTIME_DIR/waybar-peek` and signals only on a real change. If a key
+Holding Super shows it; releasing hides it. `config.jsonc` maps SIGUSR1 to
+`show` and SIGUSR2 to `hide` (instead of Waybar's default toggle and reload),
+so a lost or repeated signal can't leave the bar stuck visible. `peek.sh`
+keeps the latest request in `$XDG_RUNTIME_DIR/waybar-peek`, so a quick tap
+whose release arrives before the show doesn't leave the bar up. If a key
 release is lost, the bar hides itself after 5 s. It never shows over a
 fullscreen window.
 

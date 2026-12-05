@@ -158,7 +158,9 @@ done
 # Waybar scripts (common/waybar): peek.sh with a stub that logs signals, workspaces.sh render on fake hyprctl JSON.
 # config.jsonc maps USR1 to show and USR2 to hide, so the last signal is the bar's state.
 WB=$REPO/common/waybar/scripts
-export XDG_RUNTIME_DIR=$T/run WAYBAR_PEEK_SIGNAL="echo >>'$T/sig'" WAYBAR_PEEK_FULLSCREEN=false WAYBAR_PEEK_MAX=1
+export XDG_RUNTIME_DIR=$T/run WAYBAR_PEEK_SIGNAL="echo >>'$T/sig'" WAYBAR_PEEK_FULLSCREEN=false WAYBAR_PEEK_MAX=1 \
+  WAYBAR_PEEK_ZONE="cat '$T/zone'" # the cursor: edge, bar or out
+echo out >"$T/zone"
 mkdir -p "$XDG_RUNTIME_DIR"
 bar() { test "$(tail -n1 "$T/sig" 2>/dev/null)" == "$1"; }
 check "waybar config maps SIGUSR1 to show, SIGUSR2 to hide" \
@@ -186,7 +188,62 @@ check "peek hides itself after WAYBAR_PEEK_MAX" bar USR2
 n=$(wc -l <"$T/sig")
 WAYBAR_PEEK_FULLSCREEN=true "$WB/peek.sh" show
 check "peek does not show over fullscreen" test "$(wc -l <"$T/sig")" -eq "$n"
-unset WAYBAR_PEEK_SIGNAL WAYBAR_PEEK_FULLSCREEN WAYBAR_PEEK_MAX
+# Hover: a release (or the safety hide) with the cursor on the bar leaves it
+# shown; a tick with the cursor off it hides it.
+echo bar >"$T/zone"
+"$WB/peek.sh" show
+"$WB/peek.sh" hide
+check "peek release with the cursor on the bar keeps it shown" bar USR1
+"$WB/peek.sh" tick
+check "peek tick with the cursor still on the bar keeps it shown" bar USR1
+echo out >"$T/zone"
+"$WB/peek.sh" tick
+check "peek tick after the cursor leaves the bar hides it" bar USR2
+echo bar >"$T/zone"
+"$WB/peek.sh" show
+sleep 1.3 # past the safety hide
+check "peek safety hide with the cursor on the bar keeps it shown" bar USR1
+echo out >"$T/zone"
+"$WB/peek.sh" tick
+check "peek bar kept by the safety hide hides when the cursor leaves" bar USR2
+# Edge reveal: two ticks in a row on the top edge show the bar.
+echo edge >"$T/zone"
+"$WB/peek.sh" tick
+check "peek one tick on the top edge doesn't show the bar" bar USR2
+"$WB/peek.sh" tick
+check "peek resting on the top edge shows the bar" bar USR1
+echo bar >"$T/zone"
+"$WB/peek.sh" tick
+check "peek edge-shown bar stays while the cursor is on it" bar USR1
+echo out >"$T/zone"
+"$WB/peek.sh" tick
+check "peek edge-shown bar hides when the cursor leaves" bar USR2
+echo edge >"$T/zone"
+n=$(wc -l <"$T/sig")
+WAYBAR_PEEK_FULLSCREEN=true "$WB/peek.sh" tick
+WAYBAR_PEEK_FULLSCREEN=true "$WB/peek.sh" tick
+check "peek edge doesn't show over fullscreen" test "$(wc -l <"$T/sig")" -eq "$n"
+# A tick while Super is held changes nothing: the release decides.
+echo out >"$T/zone"
+"$WB/peek.sh" show
+"$WB/peek.sh" tick
+check "peek tick while Super is held keeps the bar shown" bar USR1
+"$WB/peek.sh" hide
+unset WAYBAR_PEEK_SIGNAL WAYBAR_PEEK_FULLSCREEN WAYBAR_PEEK_MAX WAYBAR_PEEK_ZONE
+# tailscale.sh menu entries, with a stub tailscale.
+mkdir -p "$T/tsbin"
+printf '#!/bin/sh\ncat "%s/ts.json"\n' "$T" >"$T/tsbin/tailscale"
+chmod +x "$T/tsbin/tailscale"
+ts_list() { PATH="$T/tsbin:$PATH" "$WB/tailscale.sh" --list | tr '\n' '|'; }
+echo '{"BackendState":"Stopped"}' >"$T/ts.json"
+check "tailscale menu offers only turning it on when stopped" test "$(ts_list)" == "⭘ Turn Tailscale on|"
+cat >"$T/ts.json" <<'JSON'
+{"BackendState":"Running","ExitNodeStatus":{"ID":"n2"},"Peer":{
+ "a":{"ID":"n1","DNSName":"zed.ts.net.","OS":"linux","Online":false,"ExitNodeOption":false,"TailscaleIPs":["fd7a::1","100.1.1.1"]},
+ "b":{"ID":"n2","DNSName":"exit.ts.net.","OS":"linux","Online":true,"ExitNodeOption":true,"TailscaleIPs":["100.2.2.2"]}}}
+JSON
+check "tailscale menu lists exit nodes and machines, online first" test "$(ts_list)" == \
+  "⭘ Turn Tailscale off|󰈂 Exit node: stop using|✓ 󰈂 Exit node: exit|● exit  100.2.2.2  (linux)|○ zed  100.1.1.1  (linux)|"
 # Waybar exits when style.css fails to load. Files are linked one by one, so an
 # @import'ed file can be missing from ~/.config/waybar after a pull.
 check "waybar style.css imports no other file" bash -c "! grep -q '@import' '$REPO/common/waybar/style.css'"

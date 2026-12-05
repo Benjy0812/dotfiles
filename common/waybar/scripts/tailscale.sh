@@ -1,10 +1,136 @@
 #!/usr/bin/env bash
-# Waybar Tailscale module (custom/tailscale, return-type json): online when BackendState is Running.
+# Waybar Tailscale module (custom/tailscale), like Omarchy's Tailscale widget:
+#   tailscale.sh          status JSON for the bar (online when BackendState is Running)
+#   tailscale.sh menu     fuzzel menu: on/off, exit node, machines (copy IP or name, send files)
+#   tailscale.sh toggle   turn Tailscale on or off
+#   tailscale.sh --list   print the menu entries and exit (no fuzzel, no changes)
+# Actions report through notify-send and refresh the bar (signal 8 in config.jsonc).
 set -uo pipefail
+
 offline='{"text":"󰖂","tooltip":"Tailscale offline","class":"offline"}'
-command -v tailscale >/dev/null || { echo "$offline"; exit 0; }
-json=$(tailscale status --json 2>/dev/null) || { echo "$offline"; exit 0; }
-jq -c --argjson off "$offline" '
-  if .BackendState == "Running" then
-    {text: "󰖂", tooltip: "Tailscale: \(.Self.HostName // "?") \((.Self.TailscaleIPs // [])[0] // "")", class: "online"}
-  else $off end' <<<"$json" 2>/dev/null || echo "$offline"
+
+notify() { notify-send -a Tailscale "Tailscale" "$1"; }
+refresh() { pkill -x -RTMIN+8 waybar 2>/dev/null; }
+menu() { fuzzel --dmenu --index --prompt "${1:-Tailscale: }"; }
+
+status_json() { tailscale status --json 2>/dev/null; }
+
+bar() {
+  command -v tailscale >/dev/null || { echo "$offline"; return; }
+  local json
+  json=$(tailscale status --json --peers=false 2>/dev/null) || { echo "$offline"; return; }
+  jq -c --argjson off "$offline" '
+    if .BackendState == "Running" then
+      {text: "󰖂", tooltip: "Tailscale: \(.Self.HostName // "?") \((.Self.TailscaleIPs // [])[0] // "")", class: "online"}
+    else $off end' <<<"$json" 2>/dev/null || echo "$offline"
+}
+
+running() { [[ $(jq -r .BackendState <<<"$JSON") == Running ]]; }
+
+toggle() {
+  local out
+  if running; then
+    out=$(tailscale down 2>&1) && notify "Off" || notify "Could not turn off: $out"
+  else
+    # `tailscale up` prints a login URL when the node needs one; open it.
+    out=$(timeout 20 tailscale up 2>&1)
+    local url
+    url=$(grep -oE 'https://login\.tailscale\.com/[^ ]+' <<<"$out" | head -n1)
+    if [[ -n $url ]]; then
+      xdg-open "$url" >/dev/null 2>&1 &
+      notify "Log in in the browser to connect"
+    elif tailscale status >/dev/null 2>&1; then
+      notify "On"
+    else
+      notify "Could not turn on: $out"
+    fi
+  fi
+  refresh
+}
+
+# Fills LINES (menu text) with KIND (toggle, exit or peer) and ARG (what to act on) per line.
+LINES=() KIND=() ARG=()
+load() {
+  LINES=() KIND=() ARG=()
+  if ! running; then
+    LINES+=("⭘ Turn Tailscale on") KIND+=(toggle) ARG+=("")
+    return
+  fi
+  LINES+=("⭘ Turn Tailscale off") KIND+=(toggle) ARG+=("")
+  local current id name online ip dns os
+  current=$(jq -r '.ExitNodeStatus.ID // ""' <<<"$JSON")
+  if [[ -n $current ]]; then
+    LINES+=("󰈂 Exit node: stop using") KIND+=(exit) ARG+=($'\t')
+  fi
+  while IFS=$'\t' read -r id name online ip; do
+    local mark=' '
+    [[ $id == "$current" ]] && mark='✓'
+    LINES+=("$mark 󰈂 Exit node: $name$([[ $online == true ]] || echo ' (offline)')") KIND+=(exit) ARG+=("$ip"$'\t'"$name")
+  done < <(jq -r '[.Peer // {} | .[] | select(.ExitNodeOption)] | sort_by(.DNSName)[]
+    | [.ID, (.DNSName | split(".")[0]), .Online, ([.TailscaleIPs[]? | select(test("^[0-9.]+$"))][0] // "")] | @tsv' <<<"$JSON")
+  while IFS=$'\t' read -r name online os ip dns; do
+    local dot='○'
+    [[ $online == true ]] && dot='●'
+    LINES+=("$dot $name  $ip  ($os)") KIND+=(peer) ARG+=("$name"$'\t'"$ip"$'\t'"$dns")
+  done < <(jq -r '[.Peer // {} | .[]] | sort_by((.Online | not), .DNSName)[]
+    | [(.DNSName | split(".")[0]), .Online, .OS,
+       ([.TailscaleIPs[]? | select(test("^[0-9.]+$"))][0] // ""), (.DNSName | rtrimstr("."))] | @tsv' <<<"$JSON")
+}
+
+copy() {
+  printf %s "$1" | wl-copy && notify "Copied $1"
+}
+
+peer_menu() {
+  local name ip dns i
+  IFS=$'\t' read -r name ip dns <<<"$1"
+  local entries=("Copy IP  $ip" "Copy name  $dns")
+  command -v omarchy-tailscale-send >/dev/null && entries+=("Send files to $name")
+  i=$(printf '%s\n' "${entries[@]}" | menu "$name: ") || return 0
+  case $i in
+    0) copy "$ip" ;;
+    1) copy "$dns" ;;
+    2) omarchy-tailscale-send "$dns" ;;
+  esac
+}
+
+open_menu() {
+  load
+  if [[ ${1:-} == --list ]]; then
+    printf '%s\n' "${LINES[@]}"
+    return 0
+  fi
+  local i out
+  i=$(printf '%s\n' "${LINES[@]}" | menu) || return 0
+  [[ -z $i ]] && return 0
+  case ${KIND[i]} in
+    toggle) toggle ;;
+    exit)
+      local ip=${ARG[i]%%$'\t'*} name=${ARG[i]#*$'\t'}
+      if out=$(tailscale set --exit-node="$ip" 2>&1); then
+        notify "${name:+Exit node: $name}${name:-No exit node}"
+      else
+        notify "Could not set the exit node: $out"
+      fi
+      refresh
+      ;;
+    peer) peer_menu "${ARG[i]}" ;;
+  esac
+}
+
+case ${1:-} in
+  "") bar ;;
+  menu | --list | toggle)
+    command -v tailscale >/dev/null || { notify "tailscale is not installed"; exit 0; }
+    JSON=$(status_json) || JSON='{"BackendState":"Stopped"}'
+    case $1 in
+      toggle) toggle ;;
+      menu) open_menu ;;
+      --list) open_menu --list ;;
+    esac
+    ;;
+  *)
+    echo "usage: ${0##*/} [menu|toggle|--list]" >&2
+    exit 2
+    ;;
+esac

@@ -7,6 +7,8 @@ command -v stow >/dev/null || { echo "stow not installed: sudo pacman -S stow" >
 SRC="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/dotfiles.bash"
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
+# Plugin tests run with the real HOME: version-manager shims (mise) refuse to work under a temp one.
+REAL_HOME=$HOME REAL_STATE=${XDG_STATE_HOME:-$HOME/.local/state}
 export HOME=$T/home XDG_STATE_HOME=$T/state DOTFILES_PROFILE=p
 unset XDG_CONFIG_HOME
 C=$HOME/.config R=$T/repo/profiles/p K=$T/repo/common D=$T/repo/dotfiles.bash
@@ -120,6 +122,18 @@ printf 'one\ntwo\n' >"$S/Bar.qml"
 echo three >>"$L/Bar.qml"
 "$D" bar-save >/dev/null
 check "bar-save turns live edits into bar.patch" grep -q '^+three' "$B/bar.patch"
+# Fake omarchy and hyprctl record what setup runs.
+"$D" bar-update >/dev/null 2>&1 # back to a patch the stock bar takes
+mkdir -p "$T/bin"
+for c in omarchy hyprctl; do printf '#!/bin/sh\necho "%s $*" >>"%s"\n' "$c" "$T/cmds" >"$T/bin/$c"; chmod +x "$T/bin/$c"; done
+rm -f "$T/cmds"
+echo custom >"$R/hypr/custom.lua"
+echo stock >"$C/hypr/hyprland.lua"
+PATH=$T/bin:$PATH "$D" setup >/dev/null 2>&1
+check "setup still builds benjy.bar for rollback" test -f "$L/Bar.qml"
+check "setup selects the stock bar" grep -qx 'omarchy bar reset' "$T/cmds"
+check "setup hides the stock bar (bar-off)" grep -qx 'omarchy toggle bar on' "$T/cmds"
+check "setup no longer selects benjy.bar" bash -c "! grep -q 'bar use' '$T/cmds'"
 unset DOTFILES_STOCK_BAR
 
 fresh
@@ -141,6 +155,33 @@ for p in "$REPO"/profiles/*/; do
   [[ -d $REPO/profiles/$p/nix ]] && continue # deployed by home-manager, not stow
   check "profile $p links cleanly (dry run)" env HOME="$T/dry-$p" DOTFILES_PROFILE="$p" "$SRC" link -n
 done
+# Waybar scripts (common/waybar): peek.sh with a stub signal that counts, workspaces.sh render on fake hyprctl JSON.
+WB=$REPO/common/waybar/scripts
+export XDG_RUNTIME_DIR=$T/run WAYBAR_PEEK_SIGNAL="echo x >>'$T/sig'" WAYBAR_PEEK_FULLSCREEN=false WAYBAR_PEEK_MAX=0.2
+mkdir -p "$XDG_RUNTIME_DIR"
+signals() { test "$(cat "$T/sig" 2>/dev/null | wc -l)" -eq "$1"; }
+rm -f "$T/sig"
+"$WB/peek.sh" show
+"$WB/peek.sh" show
+check "peek show signals once" signals 1
+"$WB/peek.sh" hide
+"$WB/peek.sh" hide
+check "peek hide signals once more, not twice" signals 2
+"$WB/peek.sh" show
+sleep 0.6
+check "peek hides itself after WAYBAR_PEEK_MAX" signals 4
+check "peek state is hide after the safety hide" test "$(cat "$XDG_RUNTIME_DIR/waybar-peek")" == hide
+WAYBAR_PEEK_FULLSCREEN=true "$WB/peek.sh" show
+check "peek does not show over fullscreen" signals 4
+unset WAYBAR_PEEK_SIGNAL WAYBAR_PEEK_FULLSCREEN WAYBAR_PEEK_MAX
+render() { # expected-text json
+  [[ $(printf '%s' "$2" | "$WB/workspaces.sh" render | jq -r .text) == "$1" ]]
+}
+check "workspaces shows numbers only without groups" render '1 <b>2</b> 3' \
+  '{"active":{"id":2,"name":"2","monitor":"M"},"all":[{"id":1,"name":"1","monitor":"M","windows":1},{"id":2,"name":"2","monitor":"M","windows":0},{"id":3,"name":"3","monitor":"M","windows":2},{"id":4,"name":"4","monitor":"N","windows":1}]}'
+check "workspaces shows G2 for an active group-2 workspace" render 'G2 <b>4</b> 7' \
+  '{"active":{"id":-7,"name":"g2-b0-4","monitor":"M"},"all":[{"id":1,"name":"1","monitor":"M","windows":1},{"id":-7,"name":"g2-b0-4","monitor":"M","windows":1},{"id":-8,"name":"g2-b0-7","monitor":"M","windows":1}]}'
+
 for t in "$REPO"/profiles/*/omarchy/plugins/*/test_*; do
   name="$(basename "$(dirname "$t")")/$(basename "$t")"
   case $t in
@@ -149,7 +190,7 @@ for t in "$REPO"/profiles/*/omarchy/plugins/*/test_*; do
     *) continue ;;
   esac
   if command -v "$run" >/dev/null; then
-    check "$name" bash -c "cd '$(dirname "$t")' && $run '$t'"
+    check "$name" env HOME="$REAL_HOME" XDG_STATE_HOME="$REAL_STATE" bash -c "cd '$(dirname "$t")' && $run '$t'"
   else
     echo "  skip  $name ($run not installed)"
   fi

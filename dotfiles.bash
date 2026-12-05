@@ -269,7 +269,12 @@ omarchy_setup() {
   echo "dofile(\"$P/hypr/custom.lua\")" >>"$hl"
   echo "  hook    custom.lua loads from hyprland.lua"
   while read -r f; do remove_hook "$HYPR/autostart.lua" "$f"; done < <(omarchy_plugins)
-  if [[ -f $P/omarchy/plugins/benjy.bar/bar.patch ]]; then bar_update; fi
+  if [[ -f $P/omarchy/plugins/benjy.bar/bar.patch ]]; then
+    bar_update # kept built so switching back is one command
+    # Waybar (common/waybar) is the bar: Omarchy's stock bar with bar-off stays hidden.
+    omarchy bar reset
+    omarchy toggle bar on
+  fi
   omarchy_reload
 }
 

@@ -3,6 +3,7 @@
 stow                       # dotfiles.bash
 fish bat                   # shell, colored man pages
 kitty                      # terminal
+waybar                     # bar (common/waybar/)
 ttf-jetbrains-mono-nerd    # terminal font
 yazi neovim                # file manager, editor
 lua nodejs shellcheck      # ./tests.bash

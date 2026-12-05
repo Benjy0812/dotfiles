@@ -9,26 +9,30 @@ windows while it peeks, so nothing resizes.
   It hides when Super is released (or 5 s into a hold, in case the release is
   lost), 1.5 s after the cursor leaves the bar, and never while a bar panel is
   open. Peeks are off over fullscreen windows.
-- **Settings** in `~/.config/omarchy/shell.json`:
+- **Settings** in [`bar.json`](bar.json) (tracked; linked into
+  `~/.config/omarchy/plugins/benjy.bar/`): layout, position, background and
+  `autoHideMonitors`. Its keys win over the `bar` section of `shell.json`, which
+  Omarchy rewrites, so the bar settings UI no longer changes those keys: edit
+  `bar.json` instead (picked up live). `shell.json` still selects the bar
+  (`bar.id`); the `post-boot` and `post-update` hooks in `omarchy/hooks/` select
+  `benjy.bar` again if Omarchy reset it.
 
-  ```json
-  "bar": { "autoHideMonitors": "focused" }
-  ```
-
-  `"focused"` (default) peeks only the focused monitor (hover: the one under
+  `autoHideMonitors`: `"focused"` (default) peeks only the focused monitor (hover: the one under
   the cursor); `"all"` peeks every monitor.
 
 The repo keeps only our files and the edits to Omarchy's `Bar.qml`
 (`bar.patch`). `./dotfiles.bash setup` (or `bar-update`) builds the rest from
 the stock bar into `~/.config/omarchy/plugins/benjy.bar/` as real files.
 
-| File               | What                                                                       |
-| ------------------ | -------------------------------------------------------------------------- |
-| `AutoHide.qml`     | Peek logic: Super shortcuts, cursor polling, workspace flash               |
-| `AutoHideModel.js` | Pure show/hide decisions; `node test_autohide.js` tests them               |
-| `bar.lua`          | Super hold bind, loaded from `hypr/custom.lua`                             |
-| `bar.patch`        | The `benjy` edits to Omarchy's `Bar.qml` (`barOff`/`barPeek`/`peekScreen`) |
-| `manifest.json`    | Plugin id `benjy.bar`, cloned from `omarchy.bar`                           |
+| File               | What                                                                  |
+| ------------------ | --------------------------------------------------------------------- |
+| `AutoHide.qml`     | Peek logic: Super shortcuts, cursor polling, workspace flash          |
+| `BarFile.qml`      | Reads `bar.json` and lays it over the `shell.json` bar settings       |
+| `bar.json`         | The bar's settings (layout, position, background, `autoHideMonitors`) |
+| `AutoHideModel.js` | Pure show/hide decisions; `node test_autohide.js` tests them          |
+| `bar.lua`          | Super hold bind, loaded from `hypr/custom.lua`                        |
+| `bar.patch`        | The `benjy` edits to Omarchy's `Bar.qml` (auto-hide, `bar.json`)      |
+| `manifest.json`    | Plugin id `benjy.bar`, cloned from `omarchy.bar`                      |
 
 ## After an Omarchy update
 

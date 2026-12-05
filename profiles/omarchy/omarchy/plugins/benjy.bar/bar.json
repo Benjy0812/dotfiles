@@ -1,0 +1,52 @@
+{
+  "autoHideMonitors": "focused",
+  "background": "glassy",
+  "layout": {
+    "center": [
+      {
+        "id": "benjy.workspaces"
+      },
+      {
+        "id": "omarchy.system-update"
+      }
+    ],
+    "centerBegin": [],
+    "centerEnd": [],
+    "left": [
+      {
+        "id": "omarchy.indicators"
+      }
+    ],
+    "right": [
+      {
+        "id": "omarchy.tray"
+      },
+      {
+        "id": "omarchy.tailscale"
+      },
+      {
+        "id": "omarchy.agents"
+      },
+      {
+        "id": "omarchy.bluetooth"
+      },
+      {
+        "id": "omarchy.network"
+      },
+      {
+        "id": "omarchy.audio"
+      },
+      {
+        "id": "omarchy.monitor"
+      },
+      {
+        "format": "dddd HH:mm:ss",
+        "formatAlt": "d MMMM 'W'ww yyyy",
+        "id": "omarchy.clock",
+        "verticalFormat": "HH\n—\nmm"
+      }
+    ],
+    "tray": []
+  },
+  "position": "top"
+}

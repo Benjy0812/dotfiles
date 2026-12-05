@@ -1,4 +1,6 @@
 // Waybar: own bar, independent of any desktop shell. See README.md.
+// Modules that open a menu or popup (and custom/workspaces) have no hover
+// tooltip; the clock and tray keep theirs.
 // Starts hidden; scripts/peek.sh shows it (SIGUSR1) while Super is held and
 // hides it (SIGUSR2) on release. Not the default toggle/reload: a toggle that
 // gets out of step leaves the bar shown for good.
@@ -16,6 +18,7 @@
   "modules-right": ["tray", "custom/tailscale", "bluetooth", "network"],
 
   "custom/workspaces": {
+    "tooltip": false,
     "exec": "~/.config/waybar/scripts/workspaces.sh",
     "return-type": "json",
     "on-click": "~/.config/waybar/scripts/workspaces.sh cycle 1",
@@ -34,6 +37,7 @@
   },
 
   "custom/tailscale": {
+    "tooltip": false,
     "exec": "~/.config/waybar/scripts/tailscale.sh",
     "return-type": "json",
     "interval": 10,
@@ -43,23 +47,20 @@
   },
 
   "bluetooth": {
+    "tooltip": false,
     "format": "󰂯",
     "format-off": "󰂲",
     "format-disabled": "󰂲",
     "format-connected": "󰂱 {num_connections}",
-    "tooltip-format": "{controller_alias}: {status}",
-    "tooltip-format-connected": "{device_enumerate}",
-    "tooltip-format-enumerate-connected": "{device_alias}",
     "on-click": "~/.config/waybar/scripts/bluetooth.sh",
   },
 
   "network": {
+    "tooltip": false,
     "format-wifi": "󰤨 {essid}",
     "format-ethernet": "󰈀",
     "format-disconnected": "󰤭",
     "format-disabled": "󰤮",
-    "tooltip-format-wifi": "{essid} {signalStrength}% {ipaddr}",
-    "tooltip-format-ethernet": "{ifname} {ipaddr}",
     "on-click": "~/.config/waybar/scripts/wifi.sh",
   },
 }

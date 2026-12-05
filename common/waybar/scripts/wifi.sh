@@ -6,7 +6,17 @@ set -uo pipefail
 
 notify() { notify-send -a Wi-Fi -i network-wireless "Wi-Fi" "$1"; }
 
-menu() { "$(dirname -- "$0")/menu.sh" --index --prompt '󰤨  ' --placeholder Wi-Fi; }
+menu() { "$(dirname -- "$0")/menu.sh" --id wifi --header "$(header)" --index; }
+
+# The menu's title row: the network in use, if any.
+header() {
+  local i
+  radio_on || { echo "󰤮  Wi-Fi  ·  off"; return; }
+  for i in "${!SSIDS[@]}"; do
+    [[ -n ${ACTIVE[i]} ]] && { echo "󰤨  Wi-Fi  ·  ${SSIDS[i]}"; return; }
+  done
+  echo "󰤯  Wi-Fi  ·  not connected"
+}
 
 radio_on() { [[ $(nmcli radio wifi) == enabled ]]; }
 
@@ -52,7 +62,7 @@ connect() {
     out=$(nmcli dev wifi connect "$ssid" 2>&1)
     rc=$?
   else
-    pass=$("$(dirname -- "$0")/menu.sh" --password --prompt '󰌾  ' --placeholder "Password for $ssid" --lines 0 </dev/null) || return 0
+    pass=$("$(dirname -- "$0")/menu.sh" --id wifi --header "󰌾  $ssid" --password --prompt '󰌾  ' --placeholder Password --lines 0 </dev/null) || return 0
     [[ -z $pass ]] && return 0
     out=$(nmcli dev wifi connect "$ssid" password "$pass" 2>&1)
     rc=$?

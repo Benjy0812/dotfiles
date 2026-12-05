@@ -11,7 +11,7 @@ offline='{"text":"󰖂","tooltip":"Tailscale offline","class":"offline"}'
 
 notify() { notify-send -a Tailscale "Tailscale" "$1"; }
 refresh() { pkill -x -RTMIN+8 waybar 2>/dev/null; }
-menu() { "$(dirname -- "$0")/menu.sh" --index --prompt '󰖂  ' --placeholder "${1:-Tailscale}"; }
+menu() { "$(dirname -- "$0")/menu.sh" --id tailscale --header "$1" --index; }
 
 status_json() { tailscale status --json 2>/dev/null; }
 
@@ -86,7 +86,7 @@ peer_menu() {
   IFS=$'\t' read -r name ip dns <<<"$1"
   local entries=("󰆏  Copy IP  $ip" "󰆏  Copy name  $dns")
   command -v omarchy-tailscale-send >/dev/null && entries+=("󰒍  Send files")
-  i=$(printf '%s\n' "${entries[@]}" | menu "$name") || return 0
+  i=$(printf '%s\n' "${entries[@]}" | menu "󰍹  $name  ·  $ip") || return 0
   case $i in
     0) copy "$ip" ;;
     1) copy "$dns" ;;
@@ -100,8 +100,9 @@ open_menu() {
     printf '%s\n' "${LINES[@]}"
     return 0
   fi
-  local i out
-  i=$(printf '%s\n' "${LINES[@]}" | menu) || return 0
+  local i out header='󰖂  Tailscale  ·  off'
+  running && header=$(jq -r '"󰖂  Tailscale  ·  \(.Self.DNSName | split(".")[0])  \((.Self.TailscaleIPs // [])[0] // "")"' <<<"$JSON")
+  i=$(printf '%s\n' "${LINES[@]}" | menu "$header") || return 0
   [[ -z $i ]] && return 0
   case ${KIND[i]} in
     toggle) toggle ;;
@@ -125,7 +126,7 @@ case ${1:-} in
     JSON=$(status_json) || JSON='{"BackendState":"Stopped"}'
     case $1 in
       toggle) toggle ;;
-      menu) open_menu ;;
+      menu) "$(dirname -- "$0")/menu.sh" --claim tailscale && open_menu ;;
       --list) open_menu --list ;;
     esac
     ;;

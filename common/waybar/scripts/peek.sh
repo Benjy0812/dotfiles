@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Show or hide Waybar: peek.sh show|hide|watch|tick.
+# Show or hide Waybar: peek.sh show|hide|watch|tick|zone.
 #   show/hide  Super press/release (hypr.lua).
 #   watch      runs for the session (hypr.lua starts it; a new one replaces the
 #              old): a tick every WAYBAR_PEEK_TICK seconds.
@@ -25,7 +25,7 @@ height=26 # "height" in config.jsonc
 monitors=""
 
 current() { cat "$state" 2>/dev/null; }
-menu_open() { kill -0 "$(cat "$state.menu" 2>/dev/null)" 2>/dev/null; }
+menu_open() { local pid _; read -r pid _ 2>/dev/null <"$state.menu" && kill -0 "$pid" 2>/dev/null; }
 
 # Where the cursor is on its monitor: edge (top 2 px), bar (the rest of the
 # bar's height) or out. Fails when Hyprland doesn't answer.
@@ -85,6 +85,7 @@ case ${1:-} in
     esac
     ;;
   tick) tick ;;
+  zone) zone ;; # for menu.sh --click
   watch)
     # Replace the watcher a previous `hyprctl reload` started, so edits take effect.
     old=$(cat "$state.pid" 2>/dev/null)
@@ -99,7 +100,7 @@ case ${1:-} in
     done
     ;;
   *)
-    echo "usage: ${0##*/} show|hide|watch|tick" >&2
+    echo "usage: ${0##*/} show|hide|watch|tick|zone" >&2
     exit 2
     ;;
 esac

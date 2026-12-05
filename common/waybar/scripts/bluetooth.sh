@@ -6,7 +6,18 @@ set -uo pipefail
 
 notify() { notify-send -a Bluetooth -i bluetooth "Bluetooth" "$1"; }
 
-menu() { "$(dirname -- "$0")/menu.sh" --index --prompt '󰂯  ' --placeholder Bluetooth; }
+menu() { "$(dirname -- "$0")/menu.sh" --id bluetooth --header "$(header)" --index; }
+
+# The menu's title row: power and connected devices.
+header() {
+  local n
+  if ! powered; then
+    echo "󰂲  Bluetooth  ·  off"
+    return
+  fi
+  n=$(macs Connected | wc -l)
+  echo "󰂯  Bluetooth  ·  $( ((n)) && echo "$n connected" || echo on)"
+}
 
 powered() { bluetoothctl show 2>/dev/null | grep -q 'Powered: yes'; }
 
@@ -65,6 +76,7 @@ entries() {
 }
 
 main() {
+  [[ ${1:-} == --list ]] || "$(dirname -- "$0")/menu.sh" --claim bluetooth || return 0
   powered && load_devices
   if [[ ${1:-} == --list ]]; then
     entries

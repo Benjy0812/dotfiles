@@ -34,6 +34,14 @@ hl.on("input.keyboard.key", function(keycode, _, state)
   end
 end)
 
+-- Super + left click drags windows (Omarchy binds it; this takes it over).
+-- peek.sh watch turns it off while the cursor is on the shown bar, which only
+-- shows while Super is held: otherwise Super + click on the bar drags the
+-- window under it instead of reaching the bar. Global, so `hyprctl dispatch`
+-- can reach it.
+if hl.unbind then hl.unbind("SUPER + mouse:272") end
+waybar_drag = hl.bind("SUPER + mouse:272", hl.dsp.window.drag(), { mouse = true, description = "Move window" })
+
 -- Clicks close an open bar menu when they land outside it (scripts/menu.sh
 -- decides). Non-consuming, so the click still reaches what is under it, and
 -- only a click with a menu open starts a process.

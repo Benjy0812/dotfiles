@@ -13,9 +13,13 @@
 # seconds (in case the release was lost) unless a newer peek started. A release
 # or that timeout with the cursor on the bar leaves it shown, as hover, and so
 # does an open bar menu (menu.sh keeps its pid in $state.menu).
+# Each tick also switches Super + left click (window drag, owned by hypr.lua)
+# off while the cursor is on the shown bar, so a click there with Super held
+# reaches the bar instead of dragging the window under it.
 # Test hooks: WAYBAR_PEEK_SIGNAL (command; the signal name is appended),
 # WAYBAR_PEEK_FULLSCREEN (shell command), WAYBAR_PEEK_ZONE (shell command printing
-# edge, bar or out), WAYBAR_PEEK_MAX, WAYBAR_PEEK_TICK.
+# edge, bar or out), WAYBAR_PEEK_DRAG (command; on or off is appended),
+# WAYBAR_PEEK_MAX, WAYBAR_PEEK_TICK.
 set -uo pipefail
 state=${XDG_RUNTIME_DIR:-/tmp}/waybar-peek
 signal=${WAYBAR_PEEK_SIGNAL:-pkill -x waybar --signal}
@@ -50,11 +54,29 @@ hide() {
   sh -c "$signal USR2"
 }
 
+# drag on|off: Hyprland's Super + left click window drag; only on a change.
+drag() {
+  [[ $(cat "$state.drag" 2>/dev/null) == "$1" ]] && return
+  echo "$1" >"$state.drag"
+  if [[ -n ${WAYBAR_PEEK_DRAG:-} ]]; then
+    sh -c "$WAYBAR_PEEK_DRAG $1"
+  else
+    hyprctl dispatch "function() if waybar_drag then waybar_drag:set_enabled($([[ $1 == on ]] && echo true || echo false)) end end" >/dev/null
+  fi
+}
+
 tick() {
   local z prev
   z=$(zone) || return 1
   prev=$(cat "$state.zone" 2>/dev/null)
   echo "$z" >"$state.zone"
+  tick_bar "$z" "$prev"
+  # The bar is shown unless the state says hide; the edge is part of the bar.
+  if [[ $(current) != hide && $z != out ]]; then drag off; else drag on; fi
+}
+
+tick_bar() { # zone previous-zone
+  local z=$1 prev=$2
   case $(current),$z in
     hover,out) menu_open || hide ;;
     # Two ticks in a row on the edge, so passing over it (say, to a tab bar) doesn't.

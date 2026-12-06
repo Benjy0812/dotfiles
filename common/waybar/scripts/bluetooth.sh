@@ -5,6 +5,10 @@
 #   bluetooth.sh --list   print the menu entries and exit (no fuzzel, no changes)
 #   bluetooth.sh --scan   scan for WAYBAR_BT_SCAN s (8), then print the entries
 #                         with their keys (for menu.sh --refresh)
+#   bluetooth.sh panel [--scan]   everything the popup (popup/shell.qml) shows, as JSON
+#   bluetooth.sh power|connect|disconnect|pair|forget [MAC]   popup actions; on
+#                         failure they print the reason and exit 1
+# Without Quickshell the menu is fuzzel; with it, the popup (menu.sh --popup).
 # Entries are "text<TAB>key" (key: power, dev:<MAC>, scanning); fuzzel shows
 # the text and prints the key, so a choice still holds after the list changed.
 set -uo pipefail
@@ -84,8 +88,55 @@ entries() { # [scanning]
   return 0
 }
 
+# The popup's data: adapter, power, scanning, and every device BlueZ knows
+# (connected, paired, or seen by a scan) with its type icon and battery.
+panel() {
+  [[ ${1:-} == --scan ]] && bluetoothctl --timeout "${WAYBAR_BT_SCAN:-8}" scan on >/dev/null 2>&1
+  local show mac
+  show=$(bluetoothctl show 2>/dev/null)
+  {
+    printf 'adapter\t%s\n' "$([[ $show == *Controller* ]] && echo true || echo false)"
+    printf 'powered\t%s\n' "$(grep -q 'Powered: yes' <<<"$show" && echo true || echo false)"
+    for mac in $(macs); do
+      bluetoothctl info "$mac" 2>/dev/null | awk -v mac="$mac" '
+        /^\tName:/ { sub(/^\tName: /, ""); name = $0 }
+        /^\tIcon:/ { icon = $2 }
+        /^\tPaired:/ { paired = $2 }
+        /^\tConnected:/ { connected = $2 }
+        /^\tBattery Percentage:/ { gsub(/[()]/, "", $4); battery = $4 }
+        END { printf "device\t%s\t%s\t%s\t%s\t%s\t%s\n", mac, name, icon, paired, connected, battery }'
+    done
+  } | jq -R -s -c '
+    split("\n") | map(select(. != "") | split("\t")) as $l
+    | {adapter: ([$l[] | select(.[0] == "adapter")][0][1] == "true"),
+       powered: ([$l[] | select(.[0] == "powered")][0][1] == "true"),
+       devices: ([$l[] | select(.[0] == "device")
+         | {mac: .[1], name: (if .[2] == "" then .[1] else .[2] end), named: (.[2] != "" and .[2] != (.[1] | gsub(":"; "-"))), icon: .[3],
+            paired: (.[4] == "yes"), connected: (.[5] == "yes"),
+            battery: (.[6] | tonumber? // null)}]
+         | sort_by((.connected | not), (.paired | not), (.named | not), (.name | ascii_downcase)))}'
+}
+
+# act <bluetoothctl args…>: quiet on success; the reason and exit 1 on failure.
+act() {
+  local out
+  if out=$(bluetoothctl "$@" 2>&1) && ! grep -qiE 'failed|not available|error' <<<"$out"; then
+    return 0
+  fi
+  tail -n1 <<<"$out"
+  return 1
+}
+
 main() {
   case ${1:-} in
+    panel) panel "${2:-}"; return ;;
+    power)
+      if powered; then act power off; else act power on; fi
+      return
+      ;;
+    connect | disconnect) act "$1" "$2"; return ;;
+    pair) act pair "$2" && bluetoothctl trust "$2" >/dev/null 2>&1 && act connect "$2"; return ;;
+    forget) act remove "$2"; return ;;
     --list | --scan)
       [[ $1 == --scan ]] && bluetoothctl --timeout "${WAYBAR_BT_SCAN:-8}" scan on >/dev/null 2>&1
       powered && load_devices
@@ -93,6 +144,7 @@ main() {
       return 0
       ;;
   esac
+  command -v qs >/dev/null && exec "$(dirname -- "$0")/menu.sh" --popup bluetooth
   "$(dirname -- "$0")/menu.sh" --claim bluetooth || return 0
   local key n
   if powered; then

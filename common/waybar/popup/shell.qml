@@ -1,9 +1,9 @@
-// Bar popups for Waybar: the Tailscale and Wi-Fi panels of Omarchy's bar
-// (plugins/panels/tailscale, plugins/panels/network), rebuilt in plain QtQuick
+// Bar popups for Waybar: the Tailscale, Wi-Fi and Bluetooth panels of Omarchy's
+// bar (plugins/panels/tailscale, network, bluetooth), rebuilt in plain QtQuick
 // in the bar's own colours. scripts/menu.sh --popup starts one per click:
-//   qs -p ~/.config/waybar/popup   with WAYBAR_POPUP=tailscale|wifi and
+//   qs -p ~/.config/waybar/popup   with WAYBAR_POPUP=tailscale|wifi|bluetooth and
 //   WAYBAR_POPUP_OUTPUT / _X / _Y (placement), _SCRIPTS (scripts dir), _ALPHA.
-// Data and actions go through scripts/tailscale.sh and scripts/wifi.sh
+// Data and actions go through scripts/tailscale.sh, wifi.sh and bluetooth.sh
 // (`panel` prints JSON). Esc or a click outside (menu.sh --click) closes it.
 import QtQuick
 import QtQuick.Layouts
@@ -16,7 +16,7 @@ ShellRoot {
 
   readonly property string kind: Quickshell.env("WAYBAR_POPUP") || "tailscale"
   readonly property string scripts: Quickshell.env("WAYBAR_POPUP_SCRIPTS") || ""
-  readonly property string script: scripts + "/" + (kind === "wifi" ? "wifi.sh" : "tailscale.sh")
+  readonly property string script: scripts + "/" + (kind === "tailscale" ? "tailscale.sh" : kind + ".sh")
 
   // The bar's palette (style.css): black, #e0e0e0, greys, white.
   readonly property color bg: Qt.rgba(0, 0, 0, Number(Quickshell.env("WAYBAR_POPUP_ALPHA") || "1"))
@@ -48,8 +48,9 @@ ShellRoot {
     stdout: StdioCollector {
       onStreamFinished: {
         try { shell.data = JSON.parse(text); shell.loaded = true } catch (e) {}
-        // Wi-Fi: show what is known at once, then scan once and update in place.
-        if (shell.kind === "wifi" && !scanProc.ran) { scanProc.ran = true; scanProc.running = true }
+        // Wi-Fi and Bluetooth: show what is known at once, then scan once and
+        // update in place.
+        if (shell.kind !== "tailscale" && !scanProc.ran) { scanProc.ran = true; scanProc.running = true }
       }
     }
   }
@@ -111,7 +112,7 @@ ShellRoot {
           spacing: 0
           Loader {
             Layout.fillWidth: true
-            sourceComponent: shell.kind === "wifi" ? wifiPanel : tailscalePanel
+            sourceComponent: shell.kind === "wifi" ? wifiPanel : shell.kind === "bluetooth" ? bluetoothPanel : tailscalePanel
           }
         }
       }
@@ -456,6 +457,85 @@ ShellRoot {
         }
       }
       Note { visible: !!d.radio && shell.loaded && nets.length === 0 && !shell.scanning; text: "No networks in range" }
+      Item { implicitHeight: 10 }
+    }
+  }
+
+  // ------------------------------------------------------------- Bluetooth
+
+  Component {
+    id: bluetoothPanel
+    ColumnLayout {
+      id: bt
+      spacing: 0
+      readonly property var d: shell.data
+      readonly property var devs: d.devices || []
+      readonly property var connected: devs.filter(function(x) { return x.connected })
+      readonly property var paired: devs.filter(function(x) { return x.paired && !x.connected })
+      readonly property var found: devs.filter(function(x) { return !x.paired && !x.connected })
+
+      function icon(x) { // the device type from BlueZ's Icon
+        var i = x.icon || ""
+        if (i.indexOf("headset") >= 0 || i.indexOf("headphone") >= 0) return "\udb80\udecb"
+        if (i.indexOf("audio") >= 0) return "\udb81\udcc3"
+        if (i.indexOf("keyboard") >= 0) return "\udb80\udf0c"
+        if (i.indexOf("mouse") >= 0) return "\udb80\udf7d"
+        if (i.indexOf("gaming") >= 0) return "\udb80\udeb5"
+        if (i.indexOf("phone") >= 0) return "\udb81\udcf2"
+        if (i.indexOf("computer") >= 0) return "\udb80\udf22"
+        return x.connected ? "\udb80\udcb1" : "\udb80\udcaf"
+      }
+      function act(x) {
+        shell.failure = ""
+        shell.busy = x.mac
+        shell.run([x.connected ? "disconnect" : x.paired ? "connect" : "pair", x.mac])
+      }
+
+      Hero {
+        icon: !d.powered ? "\udb80\udcb2" : bt.connected.length ? "\udb80\udcb1" : "\udb80\udcaf"
+        title: "Bluetooth"
+        meta: !shell.loaded ? "Loading…" : !d.adapter ? "No adapter"
+          : !d.powered ? "Off"
+          : bt.connected.length ? bt.connected.length + " connected" : "On"
+        Switch { visible: shell.loaded && !!d.adapter; checked: !!d.powered; onToggled: shell.run(["power"]) }
+      }
+
+      component Device: Row {
+        required property var modelData
+        icon: bt.icon(modelData)
+        text: modelData.name
+        active: modelData.connected
+        detail: shell.busy === modelData.mac ? (shell.failure || (modelData.connected ? "Disconnecting…" : modelData.paired ? "Connecting…" : "Pairing…"))
+          : modelData.battery !== null ? modelData.battery + "%"
+          : (modelData.connected || modelData.paired || !modelData.named) ? "" : modelData.mac
+        onClicked: bt.act(modelData)
+        Glyph {
+          visible: modelData.paired
+          text: "\udb80\udd59"; tip: "Forget"
+          onClicked: shell.run(["forget", modelData.mac])
+        }
+      }
+
+      Separator { visible: !!d.powered && bt.connected.length > 0 }
+      Section { visible: !!d.powered && bt.connected.length > 0; text: "Connected" }
+      Repeater { model: d.powered ? bt.connected : []; Device {} }
+
+      Separator { visible: !!d.powered && bt.paired.length > 0 }
+      Section { visible: !!d.powered && bt.paired.length > 0; text: "Paired" }
+      Repeater { model: d.powered ? bt.paired : []; Device {} }
+
+      Separator { visible: !!d.powered && bt.found.length > 0 }
+      Section { visible: !!d.powered && bt.found.length > 0; text: "Available" }
+      Repeater { model: d.powered ? bt.found : []; Device {} }
+
+      Separator { visible: shell.loaded && (!d.powered || shell.scanning || devs.length === 0) }
+      Note {
+        Layout.topMargin: 10
+        visible: shell.loaded && (!d.powered || shell.scanning || devs.length === 0)
+        text: !d.adapter ? "No Bluetooth adapter"
+          : !d.powered ? "Turn Bluetooth on to scan for devices"
+          : shell.scanning ? "Scanning for devices…" : "No devices found"
+      }
       Item { implicitHeight: 10 }
     }
   }

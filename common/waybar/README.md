@@ -28,7 +28,7 @@ screen.
 | `scripts/workspaces.sh` | Workspace text from the Hyprland socket; `cycle N`           |
 | `scripts/tailscale.sh`  | Tailscale status as JSON; `menu` and `toggle` on click       |
 | `scripts/menu.sh`       | Omarchy-style fuzzel menus under the clicked module; closing |
-| `popup/shell.qml`       | Quickshell Tailscale and Wi-Fi popups                        |
+| `popup/shell.qml`       | Quickshell Tailscale, Wi-Fi and Bluetooth popups             |
 | `scripts/wifi.sh`       | fuzzel menu over `nmcli`                                     |
 | `scripts/bluetooth.sh`  | fuzzel menu over `bluetoothctl`: power, pair, join           |
 
@@ -92,11 +92,11 @@ autostart in `hypr.lua` starts it again without `style.css` and sends a
 notification, so the bar still shows (unstyled) until the error is fixed; run
 `waybar` in a terminal to see the error.
 
-## Popups (Tailscale, Wi-Fi)
+## Popups (Tailscale, Wi-Fi, Bluetooth)
 
-With Quickshell installed (`qs`, as on Omarchy), the Tailscale and Wi-Fi icons
-open `popup/shell.qml` instead of a fuzzel menu: Omarchy's Tailscale and
-network panels rebuilt in the bar's colours. fuzzel can't draw what those
+With Quickshell installed (`qs`, as on Omarchy), the Tailscale, Wi-Fi and Bluetooth
+icons open `popup/shell.qml` instead of a fuzzel menu: Omarchy's Tailscale, network and
+Bluetooth panels rebuilt in the bar's colours. fuzzel can't draw what those
 panels need (section headers, switches, rows that aren't choices, buttons
 inside a row), so it stays as the fallback without Quickshell.
 
@@ -110,7 +110,14 @@ inside a row), so it stays as the fallback without Quickshell.
   secured new network asks for its password in the row; saved ones can be
   forgotten. It shows what is known at once and scans in the background,
   updating in place.
-- Data and actions come from `tailscale.sh panel` and `wifi.sh panel` (JSON),
+- **Bluetooth:** power switch and the number connected; then Connected,
+  Paired and Available devices, each with a type icon and battery when the
+  device reports one. Click to connect, disconnect, or pair (and trust and
+  connect) a new device; paired ones can be forgotten. It shows known devices
+  at once and scans in the background, updating in place. Unnamed devices go
+  last.
+- Data and actions come from `tailscale.sh panel`, `wifi.sh panel` and
+  `bluetooth.sh panel` (JSON),
   so the QML holds no logic of its own. Placement, one menu at a time, closing
   on an outside click and keeping the bar shown work as for the menus below
   (`menu.sh --popup`).

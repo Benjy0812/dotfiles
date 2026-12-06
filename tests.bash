@@ -368,6 +368,28 @@ check "popup closes on a second click on its icon" bash -c "! '$WB/menu.sh' --cl
 popup wifi 1280
 "$WB/menu.sh" --claim bluetooth
 check "popup closes when another module opens its menu" bash -c "! kill -0 $menu_pid 2>/dev/null"
+# bluetooth.sh panel with a stub bluetoothctl: connected, then paired, then
+# named new devices before unnamed ones; battery read from "Battery Percentage".
+mkdir -p "$T/btbin"
+cat >"$T/btbin/bluetoothctl" <<'SH'
+#!/bin/sh
+case "$1 $2" in
+  "show ") printf 'Controller AA (public)\n\tPowered: yes\n' ;;
+  "devices ") printf 'Device 11:11 Zed Mouse\nDevice 22:22 22-22\nDevice 33:33 Buds\nDevice 44:44 Alpha\n' ;;
+  "info 11:11") printf '\tName: Zed Mouse\n\tIcon: input-mouse\n\tPaired: yes\n\tConnected: no\n' ;;
+  "info 22:22") printf '\tIcon: \n\tPaired: no\n\tConnected: no\n' ;;
+  "info 33:33") printf '\tName: Buds\n\tIcon: audio-headset\n\tPaired: yes\n\tConnected: yes\n\tBattery Percentage: 0x5a (90)\n' ;;
+  "info 44:44") printf '\tName: Alpha\n\tPaired: no\n\tConnected: no\n' ;;
+esac
+SH
+chmod +x "$T/btbin/bluetoothctl"
+check "bluetooth panel orders connected, paired, named new, unnamed" test \
+  "$(PATH="$T/btbin:$PATH" "$WB/bluetooth.sh" panel | jq -r '[.devices[].name] | join(",")')" == "Buds,Zed Mouse,Alpha,22:22"
+check "bluetooth panel reads power and battery" test \
+  "$(PATH="$T/btbin:$PATH" "$WB/bluetooth.sh" panel | jq -r '"\(.powered) \(.devices[0].battery) \(.devices[1].battery)"')" == "true 90 null"
+popup bluetooth 1280
+check "popup opens for Bluetooth too" test "$(cat "$T/qsin")" == "bluetooth R 1100 30"
+"$WB/menu.sh" --claim bluetooth
 # tailscale.sh menu entries, with a stub tailscale.
 mkdir -p "$T/tsbin"
 printf '#!/bin/sh\ncat "%s/ts.json"\n' "$T" >"$T/tsbin/tailscale"

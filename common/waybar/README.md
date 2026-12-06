@@ -25,9 +25,10 @@ screen.
 | `style.css`             | Background toggle (black or blur), dimmed offline modules    |
 | `hypr.lua`              | Hyprland side: Super peek binds, blur rule and autostart     |
 | `scripts/peek.sh`       | `show` / `hide` on Super; `watch` for hover and top edge     |
-| `scripts/workspaces.sh` | Workspace text from the Hyprland socket; `cycle N`           |
+| `scripts/workspaces.sh` | Group label and workspace numbers; groups popup              |
 | `scripts/tailscale.sh`  | Tailscale status as JSON; `menu` and `toggle` on click       |
 | `scripts/menu.sh`       | Omarchy-style fuzzel menus under the clicked module; closing |
+| `popup/shell.qml`       | Quickshell Tailscale, Wi-Fi, Bluetooth and groups popups     |
 | `scripts/wifi.sh`       | fuzzel menu over `nmcli`                                     |
 | `scripts/bluetooth.sh`  | fuzzel menu over `bluetoothctl`: power, pair, join           |
 
@@ -91,12 +92,42 @@ autostart in `hypr.lua` starts it again without `style.css` and sends a
 notification, so the bar still shows (unstyled) until the error is fixed; run
 `waybar` in a terminal to see the error.
 
+## Popups (Tailscale, Wi-Fi, Bluetooth)
+
+With Quickshell installed (`qs`, as on Omarchy), the Tailscale, Wi-Fi and Bluetooth
+icons open `popup/shell.qml` instead of a fuzzel menu: Omarchy's Tailscale, network and
+Bluetooth panels rebuilt in the bar's colours. fuzzel can't draw what those
+panels need (section headers, switches, rows that aren't choices, buttons
+inside a row), so it stays as the fallback without Quickshell.
+
+- **Tailscale:** this machine with its IP and tailnet and an on/off switch;
+  Connections (accounts, click to switch); Exit nodes (None, tailnet nodes,
+  Mullvad regions); Machines with a count and, past 6, a search field. Click a
+  machine to copy its IP; its buttons copy the MagicDNS name or send files.
+- **Wi-Fi:** the connection in use (Wi-Fi or Ethernet) with an on/off switch
+  for the radio, IP address, gateway and signal and band; then the networks
+  in range, marked Connected or Saved. Click to connect or disconnect; a
+  secured new network asks for its password in the row; saved ones can be
+  forgotten. It shows what is known at once and scans in the background,
+  updating in place.
+- **Bluetooth:** power switch and the number connected; then Connected,
+  Paired and Available devices, each with a type icon and battery when the
+  device reports one. Click to connect, disconnect, or pair (and trust and
+  connect) a new device; paired ones can be forgotten. It shows known devices
+  at once and scans in the background, updating in place. Unnamed devices go
+  last.
+- Data and actions come from `tailscale.sh panel`, `wifi.sh panel` and
+  `bluetooth.sh panel` (JSON),
+  so the QML holds no logic of its own. Placement, one menu at a time, closing
+  on an outside click and keeping the bar shown work as for the menus below
+  (`menu.sh --popup`).
+
 ## Menus
 
 The Wi-Fi, Bluetooth and Tailscale menus all go through `scripts/menu.sh`:
 fuzzel in dmenu mode, in the look of Omarchy's bar popups.
 
-- **Look:** the bar's own colours: black (see-through with blur when
+- **Look:** the bar's own colours: black (40% see-through with blur when
   `style.css` uses the blur background; layer rule for the `waybar-menu`
   namespace in `hypr.lua`), `#e0e0e0` text, grey for the prompt, placeholder
   and the 1 px border, white for the selected row (tinted) and typed text. The
@@ -134,10 +165,21 @@ page. After a change the script refreshes the module with signal 8.
 
 ## Workspaces
 
-Plain Hyprland shows the occupied workspace numbers with the active one in bold.
-With workspace groups (names `g<group>-b<block>-<slot>`), the text gets a
-`G<n>` prefix and shows the active group's slots. Click or scroll down for the
-next group (or workspace), scroll up for the previous one.
+On the left: the bar's monitor's current group (`G1`-`G3`), then that group's
+workspaces 1-10. The active workspace is white and underlined, ones with
+windows are light grey, empty ones dark grey. Click a number to go there.
+
+- Left click or scroll down on the group label: next group (same slot); scroll
+  up: previous group. Without groups, plain next / previous workspace.
+- Right click on the label: a popup listing the groups with their workspaces
+  and window counts; click one to switch. Same behaviour as the other menus
+  (fuzzel without Quickshell).
+
+Groups come from the `benjy.workspaces` Omarchy plugin (`o.groups`): workspaces
+named `g<group>-b<block>-<slot>` are groups 2 and 3, numbered ones group 1.
+Each number is its own module (`custom/ws1`-`ws10`), because Waybar can't
+click parts of one module: the label's script writes the slots to
+`$XDG_RUNTIME_DIR/waybar-ws.<output>` and refreshes them with signal 9.
 
 ## On Omarchy
 

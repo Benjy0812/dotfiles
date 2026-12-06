@@ -350,6 +350,46 @@ menu_refresh "exec sleep 7.25"
 sleep 0.2
 check "menu clicking its module during the scan closes it" bash -c "! '$WB/menu.sh' --claim wifi && ! kill -0 $menu_pid 2>/dev/null"
 check "menu closed during the scan stops the scan" bash -c "! pgrep -f '^sleep 7.25' >/dev/null"
+# --popup (Quickshell, stubbed to log its placement and wait): opens in the same
+# place a fuzzel menu would, and the same icon or another module closes it.
+printf '#!/bin/sh\necho "$WAYBAR_POPUP $WAYBAR_POPUP_OUTPUT $WAYBAR_POPUP_X $WAYBAR_POPUP_Y" >"%s/qsin"\nexec sleep 30\n' "$T" >"$T/qs"
+chmod +x "$T/qs"
+popup() { # id cursor-x
+  WAYBAR_MENU_QS="$T/qs" WAYBAR_MENU_CURSOR="{\"x\":$2,\"y\":10}" \
+    WAYBAR_MENU_MONITORS='[{"name":"R","x":0,"y":0,"width":2560,"height":1440,"scale":1,"transform":0}]' \
+    "$WB/menu.sh" --popup "$1" &
+  menu_pid=$!
+  for _ in {1..50}; do [[ -s $T/qsin && $(cat "$XDG_RUNTIME_DIR/waybar-peek.menu" 2>/dev/null) == "$menu_pid $1" ]] && return; sleep 0.05; done
+}
+rm -f "$T/qsin"
+popup tailscale 2550
+check "popup opens under the click, kept on screen (360 px wide)" test "$(cat "$T/qsin")" == "tailscale R 2196 30"
+check "popup closes on a second click on its icon" bash -c "! '$WB/menu.sh' --claim tailscale && ! kill -0 $menu_pid 2>/dev/null"
+popup wifi 1280
+"$WB/menu.sh" --claim bluetooth
+check "popup closes when another module opens its menu" bash -c "! kill -0 $menu_pid 2>/dev/null"
+# bluetooth.sh panel with a stub bluetoothctl: connected, then paired, then
+# named new devices before unnamed ones; battery read from "Battery Percentage".
+mkdir -p "$T/btbin"
+cat >"$T/btbin/bluetoothctl" <<'SH'
+#!/bin/sh
+case "$1 $2" in
+  "show ") printf 'Controller AA (public)\n\tPowered: yes\n' ;;
+  "devices ") printf 'Device 11:11 Zed Mouse\nDevice 22:22 22-22\nDevice 33:33 Buds\nDevice 44:44 Alpha\n' ;;
+  "info 11:11") printf '\tName: Zed Mouse\n\tIcon: input-mouse\n\tPaired: yes\n\tConnected: no\n' ;;
+  "info 22:22") printf '\tIcon: \n\tPaired: no\n\tConnected: no\n' ;;
+  "info 33:33") printf '\tName: Buds\n\tIcon: audio-headset\n\tPaired: yes\n\tConnected: yes\n\tBattery Percentage: 0x5a (90)\n' ;;
+  "info 44:44") printf '\tName: Alpha\n\tPaired: no\n\tConnected: no\n' ;;
+esac
+SH
+chmod +x "$T/btbin/bluetoothctl"
+check "bluetooth panel orders connected, paired, named new, unnamed" test \
+  "$(PATH="$T/btbin:$PATH" "$WB/bluetooth.sh" panel | jq -r '[.devices[].name] | join(",")')" == "Buds,Zed Mouse,Alpha,22:22"
+check "bluetooth panel reads power and battery" test \
+  "$(PATH="$T/btbin:$PATH" "$WB/bluetooth.sh" panel | jq -r '"\(.powered) \(.devices[0].battery) \(.devices[1].battery)"')" == "true 90 null"
+popup bluetooth 1280
+check "popup opens for Bluetooth too" test "$(cat "$T/qsin")" == "bluetooth R 1100 30"
+"$WB/menu.sh" --claim bluetooth
 # tailscale.sh menu entries, with a stub tailscale.
 mkdir -p "$T/tsbin"
 printf '#!/bin/sh\ncat "%s/ts.json"\n' "$T" >"$T/tsbin/tailscale"
@@ -391,13 +431,21 @@ EOF
 else
   echo "  skip  waybar autostart (lua not installed)"
 fi
-render() { # expected-text json
-  [[ $(printf '%s' "$2" | "$WB/workspaces.sh" render | jq -r .text) == "$1" ]]
+ws() { # mode json -> the label and each slot's class, one per line, joined by |
+  printf '%s' "$2" | "$WB/workspaces.sh" "$1" | jq -r 'if .class | type == "array" then .class[1] else .text end' | tr '\n' '|'
 }
-check "workspaces shows numbers only without groups" render '1 <b>2</b> 3' \
-  '{"active":{"id":2,"name":"2","monitor":"M"},"all":[{"id":1,"name":"1","monitor":"M","windows":1},{"id":2,"name":"2","monitor":"M","windows":0},{"id":3,"name":"3","monitor":"M","windows":2},{"id":4,"name":"4","monitor":"N","windows":1}]}'
-check "workspaces shows G2 for an active group-2 workspace" render 'G2 <b>4</b> 7' \
-  '{"active":{"id":-7,"name":"g2-b0-4","monitor":"M"},"all":[{"id":1,"name":"1","monitor":"M","windows":1},{"id":-7,"name":"g2-b0-4","monitor":"M","windows":1},{"id":-8,"name":"g2-b0-7","monitor":"M","windows":1}]}'
+# Monitor M is on group 2, slot 4 (no windows); g2 slot 7 has windows; slot 1 of group 1
+# and N's g2 slot 2 must not count. With "mon" empty, the focused monitor (N) is shown.
+wsjson='{"mon":"M","monitors":[{"name":"M","focused":false,"activeWorkspace":{"id":-7,"name":"g2-b0-4"}},{"name":"N","focused":true,"activeWorkspace":{"id":11,"name":"11"}}],"all":[{"id":1,"name":"1","monitor":"M","windows":1},{"id":-7,"name":"g2-b0-4","monitor":"M","windows":0},{"id":-8,"name":"g2-b0-7","monitor":"M","windows":2},{"id":-9,"name":"g2-b1-2","monitor":"N","windows":1}]}'
+check "workspaces shows the bar's monitor's group and its slots" \
+  test "$(ws render "$wsjson")" == "G2|empty|empty|empty|active|empty|empty|occupied|empty|empty|empty|"
+check "workspaces falls back to the focused monitor" \
+  test "$(ws render "${wsjson/'"mon":"M"'/'"mon":""'}")" == "G1|active|empty|empty|empty|empty|empty|empty|empty|empty|empty|"
+check "workspaces panel lists every group with its windows" \
+  test "$(printf '%s' "$wsjson" | "$WB/workspaces.sh" panel - | jq -c '[.active, [.groups[] | [.group, .windows, .slots]]]')" == '[2,[[1,1,[1]],[2,2,[7]],[3,0,[]]]]'
+mkdir -p "$T/wscache" && printf '%s\n' '{"text":"1"}' '{"text":"2"}' >"$T/wscache/waybar-ws.M"
+check "workspaces slot N prints line N of its monitor's slots" \
+  test "$(XDG_RUNTIME_DIR=$T/wscache WAYBAR_OUTPUT_NAME=M "$WB/workspaces.sh" slot 2)" == '{"text":"2"}'
 
 for t in "$REPO"/profiles/*/omarchy/plugins/*/test_*; do
   name="$(basename "$(dirname "$t")")/$(basename "$t")"

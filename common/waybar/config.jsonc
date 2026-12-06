@@ -1,4 +1,6 @@
 // Waybar: own bar, independent of any desktop shell. See README.md.
+// Modules that open a menu or popup (and custom/workspaces) have no hover
+// tooltip; the clock and tray keep theirs.
 // Starts hidden; scripts/peek.sh shows it (SIGUSR1) while Super is held and
 // hides it (SIGUSR2) on release. Not the default toggle/reload: a toggle that
 // gets out of step leaves the bar shown for good.
@@ -11,16 +13,113 @@
   "on-sigusr1": "show",
   "on-sigusr2": "hide",
 
-  "modules-left": ["custom/workspaces"],
+  "modules-left": [
+    "custom/workspaces",
+    "custom/ws1",
+    "custom/ws2",
+    "custom/ws3",
+    "custom/ws4",
+    "custom/ws5",
+    "custom/ws6",
+    "custom/ws7",
+    "custom/ws8",
+    "custom/ws9",
+    "custom/ws10",
+  ],
   "modules-center": ["clock"],
   "modules-right": ["tray", "custom/tailscale", "bluetooth", "network"],
 
+  // The group label (G1-G3): click or scroll for the next / previous group,
+  // right click for the groups popup. Its script also feeds custom/ws1-10, the
+  // current group's workspaces (click one to go there), refreshed by signal 9.
   "custom/workspaces": {
+    "tooltip": false,
     "exec": "~/.config/waybar/scripts/workspaces.sh",
     "return-type": "json",
     "on-click": "~/.config/waybar/scripts/workspaces.sh cycle 1",
+    "on-click-right": "~/.config/waybar/scripts/workspaces.sh menu",
     "on-scroll-up": "~/.config/waybar/scripts/workspaces.sh cycle -1",
     "on-scroll-down": "~/.config/waybar/scripts/workspaces.sh cycle 1",
+  },
+  "custom/ws1": {
+    "tooltip": false,
+    "exec": "~/.config/waybar/scripts/workspaces.sh slot 1",
+    "return-type": "json",
+    "interval": "once",
+    "signal": 9,
+    "on-click": "~/.config/waybar/scripts/workspaces.sh focus 1",
+  },
+  "custom/ws2": {
+    "tooltip": false,
+    "exec": "~/.config/waybar/scripts/workspaces.sh slot 2",
+    "return-type": "json",
+    "interval": "once",
+    "signal": 9,
+    "on-click": "~/.config/waybar/scripts/workspaces.sh focus 2",
+  },
+  "custom/ws3": {
+    "tooltip": false,
+    "exec": "~/.config/waybar/scripts/workspaces.sh slot 3",
+    "return-type": "json",
+    "interval": "once",
+    "signal": 9,
+    "on-click": "~/.config/waybar/scripts/workspaces.sh focus 3",
+  },
+  "custom/ws4": {
+    "tooltip": false,
+    "exec": "~/.config/waybar/scripts/workspaces.sh slot 4",
+    "return-type": "json",
+    "interval": "once",
+    "signal": 9,
+    "on-click": "~/.config/waybar/scripts/workspaces.sh focus 4",
+  },
+  "custom/ws5": {
+    "tooltip": false,
+    "exec": "~/.config/waybar/scripts/workspaces.sh slot 5",
+    "return-type": "json",
+    "interval": "once",
+    "signal": 9,
+    "on-click": "~/.config/waybar/scripts/workspaces.sh focus 5",
+  },
+  "custom/ws6": {
+    "tooltip": false,
+    "exec": "~/.config/waybar/scripts/workspaces.sh slot 6",
+    "return-type": "json",
+    "interval": "once",
+    "signal": 9,
+    "on-click": "~/.config/waybar/scripts/workspaces.sh focus 6",
+  },
+  "custom/ws7": {
+    "tooltip": false,
+    "exec": "~/.config/waybar/scripts/workspaces.sh slot 7",
+    "return-type": "json",
+    "interval": "once",
+    "signal": 9,
+    "on-click": "~/.config/waybar/scripts/workspaces.sh focus 7",
+  },
+  "custom/ws8": {
+    "tooltip": false,
+    "exec": "~/.config/waybar/scripts/workspaces.sh slot 8",
+    "return-type": "json",
+    "interval": "once",
+    "signal": 9,
+    "on-click": "~/.config/waybar/scripts/workspaces.sh focus 8",
+  },
+  "custom/ws9": {
+    "tooltip": false,
+    "exec": "~/.config/waybar/scripts/workspaces.sh slot 9",
+    "return-type": "json",
+    "interval": "once",
+    "signal": 9,
+    "on-click": "~/.config/waybar/scripts/workspaces.sh focus 9",
+  },
+  "custom/ws10": {
+    "tooltip": false,
+    "exec": "~/.config/waybar/scripts/workspaces.sh slot 10",
+    "return-type": "json",
+    "interval": "once",
+    "signal": 9,
+    "on-click": "~/.config/waybar/scripts/workspaces.sh focus 10",
   },
 
   "clock": {
@@ -34,6 +133,7 @@
   },
 
   "custom/tailscale": {
+    "tooltip": false,
     "exec": "~/.config/waybar/scripts/tailscale.sh",
     "return-type": "json",
     "interval": 10,
@@ -43,23 +143,20 @@
   },
 
   "bluetooth": {
+    "tooltip": false,
     "format": "󰂯",
     "format-off": "󰂲",
     "format-disabled": "󰂲",
     "format-connected": "󰂱 {num_connections}",
-    "tooltip-format": "{controller_alias}: {status}",
-    "tooltip-format-connected": "{device_enumerate}",
-    "tooltip-format-enumerate-connected": "{device_alias}",
     "on-click": "~/.config/waybar/scripts/bluetooth.sh",
   },
 
   "network": {
+    "tooltip": false,
     "format-wifi": "󰤨 {essid}",
     "format-ethernet": "󰈀",
     "format-disconnected": "󰤭",
     "format-disabled": "󰤮",
-    "tooltip-format-wifi": "{essid} {signalStrength}% {ipaddr}",
-    "tooltip-format-ethernet": "{ifname} {ipaddr}",
     "on-click": "~/.config/waybar/scripts/wifi.sh",
   },
 }

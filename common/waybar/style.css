@@ -20,13 +20,12 @@ tooltip {
 
 #clock,
 #tray,
-#custom-tailscale,
+#image.tailscale,
 #bluetooth,
 #network {
   padding: 0 8px;
 }
 
-#custom-tailscale.offline,
 #bluetooth.off,
 #bluetooth.disabled,
 #network.disconnected,

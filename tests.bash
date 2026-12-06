@@ -397,11 +397,13 @@ chmod +x "$T/tsbin/tailscale"
 ts_list() { PATH="$T/tsbin:$PATH" "$WB/tailscale.sh" --list | tr '\n' '|'; }
 echo '{"BackendState":"Stopped"}' >"$T/ts.json"
 check "tailscale menu offers only turning it on when stopped" test "$(ts_list)" == "󰐥  Turn Tailscale on|"
+check "tailscale bar icon is the dim mark when stopped" bash -c "PATH='$T/tsbin:$PATH' '$WB/tailscale.sh' icon | grep -q '/icons/tailscale-off.png$'"
 cat >"$T/ts.json" <<'JSON'
 {"BackendState":"Running","ExitNodeStatus":{"ID":"n2"},"Peer":{
  "a":{"ID":"n1","DNSName":"zed.ts.net.","OS":"linux","Online":false,"ExitNodeOption":false,"TailscaleIPs":["fd7a::1","100.1.1.1"]},
  "b":{"ID":"n2","DNSName":"exit.ts.net.","OS":"linux","Online":true,"ExitNodeOption":true,"TailscaleIPs":["100.2.2.2"]}}}
 JSON
+check "tailscale bar icon is the bright mark when running" test -f "$(PATH="$T/tsbin:$PATH" "$WB/tailscale.sh" icon | grep '/icons/tailscale-on.png$')"
 check "tailscale menu lists exit nodes and machines, online first" test "$(ts_list)" == \
   "󰐥  Turn Tailscale off|󰈂  Stop using the exit node|󰈂  Exit node: exit  ✓|󰍹  exit  100.2.2.2  linux|󰶐  zed  100.1.1.1  linux|"
 # Waybar exits when style.css fails to load. Files are linked one by one, so an

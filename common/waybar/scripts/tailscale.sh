@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Waybar Tailscale module (custom/tailscale), like Omarchy's Tailscale widget:
 #   tailscale.sh          status JSON for the bar (online when BackendState is Running)
+#   tailscale.sh icon     the bar icon (image#tailscale): icons/tailscale-on.png or -off.png
 #   tailscale.sh menu     fuzzel menu: on/off, exit node, machines (copy IP or name, send files)
 #   tailscale.sh toggle   turn Tailscale on or off
 #   tailscale.sh --list   print the menu entries and exit (no fuzzel, no changes)
@@ -163,6 +164,11 @@ panel() {
 
 case ${1:-} in
   "") bar ;;
+  icon)
+    on=off
+    [[ $(bar | jq -r .class) == online ]] && on=on
+    echo "$(dirname -- "$(readlink -f -- "$0")")/../icons/tailscale-$on.png"
+    ;;
   panel) panel ;;
   exit | switch | send)
     case $1 in
@@ -193,7 +199,7 @@ case ${1:-} in
     esac
     ;;
   *)
-    echo "usage: ${0##*/} [menu|toggle|--list|panel|exit|switch|send]" >&2
+    echo "usage: ${0##*/} [icon|menu|toggle|--list|panel|exit|switch|send]" >&2
     exit 2
     ;;
 esac

@@ -26,8 +26,9 @@ screen.
 | `hypr.lua`              | Hyprland side: Super peek binds, blur rule and autostart     |
 | `scripts/peek.sh`       | `show` / `hide` on Super; `watch` for hover and top edge     |
 | `scripts/workspaces.sh` | Group label and workspace numbers; groups popup              |
-| `scripts/tailscale.sh`  | Tailscale status as JSON; `menu` and `toggle` on click       |
+| `scripts/tailscale.sh`  | Tailscale status and bar icon; `menu` and `toggle` on click  |
 | `scripts/menu.sh`       | Omarchy-style fuzzel menus under the clicked module; closing |
+| `icons/tailscale-*`     | The Tailscale mark (3x3 dots), on and off; SVG source + PNG  |
 | `popup/shell.qml`       | Quickshell Tailscale, Wi-Fi, Bluetooth and groups popups     |
 | `scripts/wifi.sh`       | fuzzel menu over `nmcli`                                     |
 | `scripts/bluetooth.sh`  | fuzzel menu over `bluetoothctl`: power, pair, join           |

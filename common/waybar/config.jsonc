@@ -27,7 +27,7 @@
     "custom/ws10",
   ],
   "modules-center": ["clock"],
-  "modules-right": ["tray", "custom/tailscale", "bluetooth", "network"],
+  "modules-right": ["tray", "image#tailscale", "bluetooth", "network"],
 
   // The group label (G1-G3): click or scroll for the next / previous group,
   // right click for the groups popup. Its script also feeds custom/ws1-10, the
@@ -132,10 +132,11 @@
     "spacing": 8,
   },
 
-  "custom/tailscale": {
+  // The Tailscale mark (no Nerd Font has it): a PNG from icons/, dim when off.
+  "image#tailscale": {
     "tooltip": false,
-    "exec": "~/.config/waybar/scripts/tailscale.sh",
-    "return-type": "json",
+    "exec": "~/.config/waybar/scripts/tailscale.sh icon",
+    "size": 14,
     "interval": 10,
     "signal": 8,
     "on-click": "~/.config/waybar/scripts/tailscale.sh menu",

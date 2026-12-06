@@ -173,13 +173,16 @@ ShellRoot {
   // Omarchy's PanelHero: big icon, title, grey meta line, controls on the right.
   component Hero: RowLayout {
     property string icon
+    property bool mark: false // the Tailscale mark instead of icon
+    property bool markOn: true
     property string title
     property string meta
     default property alias trailing: right.data
     Layout.fillWidth: true
     Layout.margins: 18
     spacing: 14
-    Label { text: parent.icon; font.pixelSize: 26 }
+    Label { visible: !parent.mark; text: parent.icon; font.pixelSize: 26 }
+    TailscaleMark { visible: parent.mark; on: parent.markOn; size: 24 }
     ColumnLayout {
       Layout.fillWidth: true
       spacing: 2
@@ -187,6 +190,29 @@ ShellRoot {
       Label { Layout.fillWidth: true; text: parent.parent.meta; color: shell.dim; font.pixelSize: 11 }
     }
     RowLayout { id: right; spacing: 8 }
+  }
+
+  // The Tailscale mark as Omarchy draws it (TailscaleIcon.qml): a 3x3 dot grid,
+  // the middle row and bottom middle full, the rest faded; grey when off.
+  component TailscaleMark: Item {
+    id: tm
+    property real size: 24
+    property bool on: true
+    implicitWidth: size
+    implicitHeight: size
+    Repeater {
+      model: 9
+      Rectangle {
+        required property int index
+        readonly property int col: index % 3
+        readonly property int row: Math.floor(index / 3)
+        width: tm.size * 0.24; height: width; radius: width / 2
+        x: col * (tm.size - width) / 2
+        y: row * (tm.size - width) / 2
+        color: tm.on ? shell.fg : shell.faint
+        opacity: row === 1 || (row === 2 && col === 1) ? 1 : 0.24
+      }
+    }
   }
 
   // A list row: icon, text, grey detail, optional trailing buttons.
@@ -278,7 +304,8 @@ ShellRoot {
       })
 
       Hero {
-        icon: "\udb81\udd82"
+        mark: true
+        markOn: on
         title: d.self ? d.self.name : "Tailscale"
         meta: !shell.loaded ? "Loading…"
           : on ? "Connected · " + (d.self.ip || "") + (d.tailnet ? " · " + d.tailnet : "")

@@ -76,7 +76,7 @@ case ${1:-} in
       | if . == null then "" else "\(.name) \(.x)" end' 2>/dev/null)
     read -r output x <<<"$place"
     alpha=1
-    grep -qE '^\s*background: rgba' "$dir/../style.css" 2>/dev/null && alpha=0.85
+    grep -qE '^\s*background: rgba' "$dir/../style.css" 2>/dev/null && alpha=0.4 # as fuzzel below
     echo "$$ $2" >"$open"
     [[ $(cat "$state" 2>/dev/null) == hide ]] || echo hover >"$state"
     trap '[[ $(cut -d" " -f1 "$open" 2>/dev/null) == $$ ]] && rm -f "$open"' EXIT
@@ -124,7 +124,10 @@ cur=$(current) && close "${cur%% *}"
 # (blurred by the waybar-menu layer rule in hypr.lua) when the bar is,
 # following the background toggle in style.css.
 alpha=ff
-grep -qE '^\s*background: rgba' "$dir/../style.css" 2>/dev/null && alpha=d9
+# 40% black (0x66): a little lighter than the bar's 50%, so the blur shows
+# clearly behind the larger menus; layer rules can't make the blur itself
+# stronger (its size is Hyprland's global decoration:blur).
+grep -qE '^\s*background: rgba' "$dir/../style.css" 2>/dev/null && alpha=66
 radius=$(hyprctl -j getoption decoration:rounding 2>/dev/null | jq -r '.int // 0' 2>/dev/null)
 
 # Width: the longest entry or header, within reason. JetBrains Mono is 0.6 em

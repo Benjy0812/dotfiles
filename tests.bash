@@ -431,13 +431,21 @@ EOF
 else
   echo "  skip  waybar autostart (lua not installed)"
 fi
-render() { # expected-text json
-  [[ $(printf '%s' "$2" | "$WB/workspaces.sh" render | jq -r .text) == "$1" ]]
+ws() { # mode json -> the label and each slot's class, one per line, joined by |
+  printf '%s' "$2" | "$WB/workspaces.sh" "$1" | jq -r 'if .class | type == "array" then .class[1] else .text end' | tr '\n' '|'
 }
-check "workspaces shows numbers only without groups" render '1 <b>2</b> 3' \
-  '{"active":{"id":2,"name":"2","monitor":"M"},"all":[{"id":1,"name":"1","monitor":"M","windows":1},{"id":2,"name":"2","monitor":"M","windows":0},{"id":3,"name":"3","monitor":"M","windows":2},{"id":4,"name":"4","monitor":"N","windows":1}]}'
-check "workspaces shows G2 for an active group-2 workspace" render 'G2 <b>4</b> 7' \
-  '{"active":{"id":-7,"name":"g2-b0-4","monitor":"M"},"all":[{"id":1,"name":"1","monitor":"M","windows":1},{"id":-7,"name":"g2-b0-4","monitor":"M","windows":1},{"id":-8,"name":"g2-b0-7","monitor":"M","windows":1}]}'
+# Monitor M is on group 2, slot 4 (no windows); g2 slot 7 has windows; slot 1 of group 1
+# and N's g2 slot 2 must not count. With "mon" empty, the focused monitor (N) is shown.
+wsjson='{"mon":"M","monitors":[{"name":"M","focused":false,"activeWorkspace":{"id":-7,"name":"g2-b0-4"}},{"name":"N","focused":true,"activeWorkspace":{"id":11,"name":"11"}}],"all":[{"id":1,"name":"1","monitor":"M","windows":1},{"id":-7,"name":"g2-b0-4","monitor":"M","windows":0},{"id":-8,"name":"g2-b0-7","monitor":"M","windows":2},{"id":-9,"name":"g2-b1-2","monitor":"N","windows":1}]}'
+check "workspaces shows the bar's monitor's group and its slots" \
+  test "$(ws render "$wsjson")" == "G2|empty|empty|empty|active|empty|empty|occupied|empty|empty|empty|"
+check "workspaces falls back to the focused monitor" \
+  test "$(ws render "${wsjson/'"mon":"M"'/'"mon":""'}")" == "G1|active|empty|empty|empty|empty|empty|empty|empty|empty|empty|"
+check "workspaces panel lists every group with its windows" \
+  test "$(printf '%s' "$wsjson" | "$WB/workspaces.sh" panel - | jq -c '[.active, [.groups[] | [.group, .windows, .slots]]]')" == '[2,[[1,1,[1]],[2,2,[7]],[3,0,[]]]]'
+mkdir -p "$T/wscache" && printf '%s\n' '{"text":"1"}' '{"text":"2"}' >"$T/wscache/waybar-ws.M"
+check "workspaces slot N prints line N of its monitor's slots" \
+  test "$(XDG_RUNTIME_DIR=$T/wscache WAYBAR_OUTPUT_NAME=M "$WB/workspaces.sh" slot 2)" == '{"text":"2"}'
 
 for t in "$REPO"/profiles/*/omarchy/plugins/*/test_*; do
   name="$(basename "$(dirname "$t")")/$(basename "$t")"

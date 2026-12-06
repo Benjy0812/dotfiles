@@ -1,9 +1,10 @@
 // Bar popups for Waybar: the Tailscale, Wi-Fi and Bluetooth panels of Omarchy's
 // bar (plugins/panels/tailscale, network, bluetooth), rebuilt in plain QtQuick
-// in the bar's own colours. scripts/menu.sh --popup starts one per click:
-//   qs -p ~/.config/waybar/popup   with WAYBAR_POPUP=tailscale|wifi|bluetooth and
+// in the bar's own colours, and the workspace groups list. scripts/menu.sh
+// --popup starts one per click:
+//   qs -p ~/.config/waybar/popup   with WAYBAR_POPUP=tailscale|wifi|bluetooth|workspaces and
 //   WAYBAR_POPUP_OUTPUT / _X / _Y (placement), _SCRIPTS (scripts dir), _ALPHA.
-// Data and actions go through scripts/tailscale.sh, wifi.sh and bluetooth.sh
+// Data and actions go through scripts/tailscale.sh, wifi.sh, bluetooth.sh and workspaces.sh
 // (`panel` prints JSON). Esc or a click outside (menu.sh --click) closes it.
 import QtQuick
 import QtQuick.Layouts
@@ -50,7 +51,7 @@ ShellRoot {
         try { shell.data = JSON.parse(text); shell.loaded = true } catch (e) {}
         // Wi-Fi and Bluetooth: show what is known at once, then scan once and
         // update in place.
-        if (shell.kind !== "tailscale" && !scanProc.ran) { scanProc.ran = true; scanProc.running = true }
+        if ((shell.kind === "wifi" || shell.kind === "bluetooth") && !scanProc.ran) { scanProc.ran = true; scanProc.running = true }
       }
     }
   }
@@ -112,7 +113,8 @@ ShellRoot {
           spacing: 0
           Loader {
             Layout.fillWidth: true
-            sourceComponent: shell.kind === "wifi" ? wifiPanel : shell.kind === "bluetooth" ? bluetoothPanel : tailscalePanel
+            sourceComponent: shell.kind === "wifi" ? wifiPanel : shell.kind === "bluetooth" ? bluetoothPanel
+              : shell.kind === "workspaces" ? workspacesPanel : tailscalePanel
           }
         }
       }
@@ -535,6 +537,35 @@ ShellRoot {
         text: !d.adapter ? "No Bluetooth adapter"
           : !d.powered ? "Turn Bluetooth on to scan for devices"
           : shell.scanning ? "Scanning for devices…" : "No devices found"
+      }
+      Item { implicitHeight: 10 }
+    }
+  }
+
+  // ------------------------------------------------------------ Workspaces
+
+  Component {
+    id: workspacesPanel
+    ColumnLayout {
+      spacing: 0
+      readonly property var d: shell.data
+
+      Section { text: "Workspace groups" + (d.monitor ? " · " + d.monitor : "") }
+      Repeater {
+        model: d.groups || []
+        Row {
+          required property var modelData
+          icon: modelData.active ? "\udb80\udd34" : "\udb80\udd30"
+          text: "Group " + modelData.group
+          detail: modelData.windows ? modelData.slots.join(" ") + " · " + modelData.windows
+            + (modelData.windows === 1 ? " window" : " windows") : "empty"
+          active: modelData.active
+          dimmed: !modelData.active && modelData.windows === 0
+          onClicked: {
+            Quickshell.execDetached([shell.script, "group", String(modelData.group)])
+            Qt.quit()
+          }
+        }
       }
       Item { implicitHeight: 10 }
     }

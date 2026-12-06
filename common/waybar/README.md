@@ -25,10 +25,10 @@ screen.
 | `style.css`             | Background toggle (black or blur), dimmed offline modules    |
 | `hypr.lua`              | Hyprland side: Super peek binds, blur rule and autostart     |
 | `scripts/peek.sh`       | `show` / `hide` on Super; `watch` for hover and top edge     |
-| `scripts/workspaces.sh` | Workspace text from the Hyprland socket; `cycle N`           |
+| `scripts/workspaces.sh` | Group label and workspace numbers; groups popup              |
 | `scripts/tailscale.sh`  | Tailscale status as JSON; `menu` and `toggle` on click       |
 | `scripts/menu.sh`       | Omarchy-style fuzzel menus under the clicked module; closing |
-| `popup/shell.qml`       | Quickshell Tailscale, Wi-Fi and Bluetooth popups             |
+| `popup/shell.qml`       | Quickshell Tailscale, Wi-Fi, Bluetooth and groups popups     |
 | `scripts/wifi.sh`       | fuzzel menu over `nmcli`                                     |
 | `scripts/bluetooth.sh`  | fuzzel menu over `bluetoothctl`: power, pair, join           |
 
@@ -165,10 +165,21 @@ page. After a change the script refreshes the module with signal 8.
 
 ## Workspaces
 
-Plain Hyprland shows the occupied workspace numbers with the active one in bold.
-With workspace groups (names `g<group>-b<block>-<slot>`), the text gets a
-`G<n>` prefix and shows the active group's slots. Click or scroll down for the
-next group (or workspace), scroll up for the previous one.
+On the left: the bar's monitor's current group (`G1`-`G3`), then that group's
+workspaces 1-10. The active workspace is white and underlined, ones with
+windows are light grey, empty ones dark grey. Click a number to go there.
+
+- Left click or scroll down on the group label: next group (same slot); scroll
+  up: previous group. Without groups, plain next / previous workspace.
+- Right click on the label: a popup listing the groups with their workspaces
+  and window counts; click one to switch. Same behaviour as the other menus
+  (fuzzel without Quickshell).
+
+Groups come from the `benjy.workspaces` Omarchy plugin (`o.groups`): workspaces
+named `g<group>-b<block>-<slot>` are groups 2 and 3, numbered ones group 1.
+Each number is its own module (`custom/ws1`-`ws10`), because Waybar can't
+click parts of one module: the label's script writes the slots to
+`$XDG_RUNTIME_DIR/waybar-ws.<output>` and refreshes them with signal 9.
 
 ## On Omarchy
 

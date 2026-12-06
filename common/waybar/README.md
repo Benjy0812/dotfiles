@@ -127,7 +127,7 @@ inside a row), so it stays as the fallback without Quickshell.
 The Wi-Fi, Bluetooth and Tailscale menus all go through `scripts/menu.sh`:
 fuzzel in dmenu mode, in the look of Omarchy's bar popups.
 
-- **Look:** the bar's own colours: black (see-through with blur when
+- **Look:** the bar's own colours: black (40% see-through with blur when
   `style.css` uses the blur background; layer rule for the `waybar-menu`
   namespace in `hypr.lua`), `#e0e0e0` text, grey for the prompt, placeholder
   and the 1 px border, white for the selected row (tinted) and typed text. The

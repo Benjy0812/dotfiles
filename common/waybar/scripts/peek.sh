@@ -16,14 +16,19 @@
 # Each tick also switches Super + left click (window drag, owned by hypr.lua)
 # off while the cursor is on the shown bar, so a click there with Super held
 # reaches the bar instead of dragging the window under it.
+# Neither a show nor the top edge shows the bar over a fullscreen window or a
+# game (the "game" tag): a game that hides the cursor pins it to the top edge
+# when looking up, and many games run borderless rather than fullscreen.
 # Test hooks: WAYBAR_PEEK_SIGNAL (command; the signal name is appended),
+# WAYBAR_PEEK_WINDOW (shell command printing `hyprctl -j activewindow` JSON),
 # WAYBAR_PEEK_FULLSCREEN (shell command), WAYBAR_PEEK_ZONE (shell command printing
 # edge, bar or out), WAYBAR_PEEK_DRAG (command; on or off is appended),
 # WAYBAR_PEEK_MAX, WAYBAR_PEEK_TICK.
 set -uo pipefail
 state=${XDG_RUNTIME_DIR:-/tmp}/waybar-peek
 signal=${WAYBAR_PEEK_SIGNAL:-pkill -x waybar --signal}
-fullscreen=${WAYBAR_PEEK_FULLSCREEN:-hyprctl activeworkspace -j | jq -e .hasfullscreen}
+# A tag set by a window rule ends in *.
+fullscreen=${WAYBAR_PEEK_FULLSCREEN:-"${WAYBAR_PEEK_WINDOW:-hyprctl -j activewindow} | jq -e '.fullscreen > 0 or any(.tags[]?; rtrimstr(\"*\") == \"game\")'"}
 max=${WAYBAR_PEEK_MAX:-5}
 height=26 # "height" in config.jsonc
 monitors=""

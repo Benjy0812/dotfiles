@@ -223,6 +223,27 @@ n=$(wc -l <"$T/sig")
 WAYBAR_PEEK_FULLSCREEN=true "$WB/peek.sh" tick
 WAYBAR_PEEK_FULLSCREEN=true "$WB/peek.sh" tick
 check "peek edge doesn't show over fullscreen" test "$(wc -l <"$T/sig")" -eq "$n"
+# The real fullscreen check, on fake `hyprctl -j activewindow` JSON: the edge
+# skips a fullscreen window or a game, and still shows over anything else.
+edge_shows() { # activewindow-json
+  echo "$1" >"$T/window"
+  echo out >"$T/zone"
+  "$WB/peek.sh" tick # hides a bar the previous case showed
+  echo edge >"$T/zone"
+  : >"$T/sig"
+  env -u WAYBAR_PEEK_FULLSCREEN WAYBAR_PEEK_WINDOW="cat '$T/window'" "$WB/peek.sh" tick
+  env -u WAYBAR_PEEK_FULLSCREEN WAYBAR_PEEK_WINDOW="cat '$T/window'" "$WB/peek.sh" tick
+  bar USR1
+}
+edge_hides() { ! edge_shows "$1"; }
+check "peek edge shows over a tiled window that fills the monitor" \
+  edge_shows '{"fullscreen":0,"at":[0,0],"size":[1920,1080],"tags":["firefox-based-browser*"]}'
+check "peek edge shows with no window" edge_shows '{}'
+check "peek edge shows over a tag that only starts with game" edge_shows '{"fullscreen":0,"tags":["gamepad*"]}'
+check "peek edge doesn't show over a fullscreen window" edge_hides '{"fullscreen":2,"tags":[]}'
+check "peek edge doesn't show over a borderless game (rule tag game*)" edge_hides '{"fullscreen":0,"tags":["game*"]}'
+check "peek edge doesn't show over a game tagged by dispatch (game)" \
+  edge_hides '{"fullscreen":0,"tags":["steam-game","game"]}'
 # A tick while Super is held changes nothing: the release decides.
 echo out >"$T/zone"
 "$WB/peek.sh" show

@@ -106,6 +106,9 @@ hl.config({
 -- input latency when in-game VSync is off.
 hl.config({ general = { allow_tearing = true } })
 hl.window_rule({ match = { class = "starcitizen.exe" }, immediate = true })
+-- Tag it as a game (Omarchy tags only Steam/Proton classes): keeps the screen
+-- awake while fullscreen and keeps Waybar's top-edge reveal out of the way.
+o.window("^starcitizen\\.exe$", { tag = "+game" })
 
 -- Flatpak apps (Bottles) in the app launcher
 hl.env("XDG_DATA_DIRS", os.getenv("HOME") .. "/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/usr/local/share:/usr/share")

@@ -56,7 +56,8 @@ so a lost or repeated signal can't leave the bar stuck visible. `peek.sh`
 keeps the latest request in `$XDG_RUNTIME_DIR/waybar-peek`, so a quick tap
 whose release arrives before the show doesn't leave the bar up. If a key
 release is lost, the bar hides itself after 5 s. It never shows over a
-fullscreen window.
+fullscreen window or a game (a window with the `game` tag), since many games
+run borderless and pin a hidden cursor to the top edge when looking up.
 
 `peek.sh watch` looks at the cursor five times a second (`hyprctl cursorpos`):
 

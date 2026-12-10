@@ -10,6 +10,27 @@ Item {
 
   VolumeSlider { id: plain; width: 360 }
 
+  // A held key: PipeWire reports each write back late (80 ms), so the slider
+  // keeps receiving older values while new presses arrive.
+  property var writes: []
+  VolumeSlider {
+    id: held
+    y: 100
+    width: 360
+    onMoved: function(v) {
+      root.writes = root.writes.concat([Math.round(v * 100)])
+      late.createObject(root, { v: v })
+    }
+  }
+  Component {
+    id: late
+    Timer {
+      property real v
+      interval: 80; running: true
+      onTriggered: { held.value = v; destroy() }
+    }
+  }
+
   // As in the popup: every change brings fresh data that replaces the model,
   // so the Repeater rebuilds the slider under the keyboard.
   property var streams: [{ id: 9, v: 0.57 }]
@@ -65,6 +86,25 @@ Item {
     }
     function test_steps_snap_to_multiples_of_5(d) {
       compare(press(d.value, d.max, d.key), d.want)
+    }
+
+    function test_holding_a_key_moves_smoothly() {
+      held.value = 0.10
+      held.live = 0.10
+      held.forceActiveFocus()
+      wait(20)
+      root.writes = []
+      var seen = []
+      for (var i = 0; i < 10; i++) { // auto-repeat: a press every 30 ms
+        keyClick(Qt.Key_Right)
+        seen.push(Math.round(held.live * 100))
+        wait(30)
+      }
+      wait(600) // released: the last value goes out, late reports settle
+      compare(seen, [15, 20, 25, 30, 35, 40, 45, 50, 55, 60], "the slider follows every press")
+      compare(Math.round(held.live * 100), 60, "and stays there")
+      compare(root.writes[root.writes.length - 1], 60, "the last write is the final value")
+      verify(root.writes.length <= 8, "at most one write per 50 ms, not one per press: " + JSON.stringify(root.writes))
     }
 
     function test_keys_keep_working_when_the_slider_is_rebuilt() {

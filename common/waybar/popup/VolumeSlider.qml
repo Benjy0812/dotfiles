@@ -3,9 +3,14 @@
 // direction (46 -> Right -> 50, 57 -> Left -> 55). Right click: rightClicked.
 // The wheel never moves it: no onWheel, so scrolling reaches the Flickable.
 //
-// Keyboard focus survives a refresh: a PipeWire change rebuilds the app rows,
-// so a new slider whose key is the focused one (focusKey) takes focus back.
-// tests/tst_volume_slider.qml checks both (./tests.bash, needs qmltestrunner).
+// Keyboard focus survives a rebuild: when the app list changes, a new slider
+// whose key is the focused one (focusKey) takes focus back.
+//
+// Holding a key or dragging: the knob moves at once, but moved() (the volume
+// write) goes out at most every 50 ms, always with the latest value and once
+// more at the end. Values PipeWire reports meanwhile (adjusting) lag behind
+// the knob, so they are ignored until the user lets go.
+// tests/tst_volume_slider.qml checks all this (./tests.bash, needs qmltestrunner).
 import QtQuick
 
 Item {
@@ -19,7 +24,9 @@ Item {
   property color line: "#333333"
   property color fg: "#e0e0e0"
   property color dim: "#888888"
-  readonly property bool dragging: drag.pressed
+  // Held, a key pressed in the last 400 ms, or a write still due.
+  readonly property bool adjusting: drag.pressed || hold.running || throttle.running
+  property real sent: -1 // the last value moved() gave out
   signal moved(real v)
   signal rightClicked()
   signal focused(string key)
@@ -27,21 +34,29 @@ Item {
   implicitHeight: 18
   activeFocusOnTab: true
   opacity: muted ? 0.5 : 1
-  onValueChanged: if (!drag.pressed) live = value
+  onValueChanged: if (!adjusting) live = value
   onActiveFocusChanged: if (activeFocus && key !== "") focused(key)
   Component.onCompleted: if (key !== "" && key === focusKey) Qt.callLater(forceActiveFocus)
 
   function put(v) {
     v = Math.max(0, Math.min(maximum, Math.round(v * 100) / 100))
     live = v
-    moved(v)
+    if (!throttle.running) send()
+  }
+  function send() {
+    if (live === sent) return
+    sent = live
+    moved(live)
+    throttle.restart()
   }
   function step(dir) { // the next multiple of 5% in that direction
     var p = Math.round(live * 100)
     put((dir > 0 ? Math.floor(p / 5) + 1 : Math.ceil(p / 5) - 1) * 5 / 100)
   }
-  Keys.onLeftPressed: step(-1)
-  Keys.onRightPressed: step(1)
+  Keys.onLeftPressed: { hold.restart(); step(-1) }
+  Keys.onRightPressed: { hold.restart(); step(1) }
+  Timer { id: throttle; interval: 50; onTriggered: lv.send() }
+  Timer { id: hold; interval: 400 }
 
   Rectangle { // track
     anchors.verticalCenter: parent.verticalCenter

@@ -35,11 +35,18 @@ ShellRoot {
   property string failure: ""   // its error
   property string passwordFor: "" // Wi-Fi row asking for a password
   property string query: ""
-  property bool dragging: false   // a volume slider is held: no refresh under it
-  property var pending: null      // the latest slider value, sent by setTimer
+  property bool adjusting: false  // a volume slider is being moved: no refresh under it
+  property var pending: null      // the latest slider value, waiting for the writer
   property string focusKey: ""    // the slider with keyboard focus, kept across refreshes
+  onAdjustingChanged: if (!adjusting) refresh.restart()
 
-  function set(args) { pending = args; if (!setTimer.running) setTimer.start() }
+  // A slider value (VolumeSlider throttles them to one per 50 ms): one write at
+  // a time, in order; one that comes in meanwhile waits, replaced by any newer.
+  function set(args) {
+    if (writer.running) { pending = args; return }
+    writer.command = [script].concat(args)
+    writer.running = true
+  }
 
   function run(args) { // an action, then fresh data
     actionProc.command = [script].concat(args)
@@ -78,16 +85,16 @@ ShellRoot {
       dataProc.running = true
     }
   }
-  // Volume: sliders send at most every 50 ms; PipeWire changes refresh at once.
-  Timer {
-    id: setTimer
-    interval: 50
-    onTriggered: if (shell.pending) { Quickshell.execDetached([shell.script].concat(shell.pending)); shell.pending = null }
+  // Volume: slider writes, and a refresh on every PipeWire change (not while
+  // a slider is being moved: what comes back then is older than the slider).
+  Process {
+    id: writer
+    onExited: if (shell.pending) { var a = shell.pending; shell.pending = null; shell.set(a) }
   }
   Process {
     running: shell.kind === "volume"
     command: ["setpriv", "--pdeathsig", "TERM", "pactl", "subscribe"] // exits with the popup, however it ends
-    stdout: SplitParser { onRead: if (!shell.dragging) refresh.restart() }
+    stdout: SplitParser { onRead: if (!shell.adjusting) refresh.restart() }
   }
   Timer { id: refresh; interval: 30; onTriggered: if (!dataProc.running) dataProc.running = true }
   Timer { interval: 5000; repeat: true; running: true; onTriggered: if (!dataProc.running && !actionProc.running) dataProc.running = true }
@@ -242,7 +249,7 @@ ShellRoot {
     dim: shell.dim
     focusKey: shell.focusKey
     onFocused: function(k) { shell.focusKey = k }
-    onDraggingChanged: shell.dragging = dragging
+    onAdjustingChanged: shell.adjusting = adjusting
   }
 
   // A list row: icon, text, grey detail, optional trailing buttons.
@@ -640,6 +647,20 @@ ShellRoot {
       readonly property var inp: d.input
       // Omarchy's hero switch: on while something is audible.
       readonly property bool audible: (!!out && !out.muted) || (!!inp && !inp.muted)
+      // The Repeaters' models: keys only, replaced only when the set of
+      // devices or apps changes. Each row looks its values up by key, so a
+      // volume change updates the rows in place instead of rebuilding them.
+      property var sinkKeys: []
+      property var sourceKeys: []
+      property var streamKeys: []
+      function keys(list, field) { return (list || []).map(function(x) { return String(x[field]) }) }
+      function same(a, b) { return a.length === b.length && a.every(function(x, i) { return x === b[i] }) }
+      function find(list, field, key) { return (list || []).filter(function(x) { return String(x[field]) === key })[0] || {} }
+      onDChanged: {
+        var k = keys(d.sinks, "name"); if (!same(k, sinkKeys)) sinkKeys = k
+        k = keys(d.sources, "name"); if (!same(k, sourceKeys)) sourceKeys = k
+        k = keys(d.streams, "index"); if (!same(k, streamKeys)) streamKeys = k
+      }
 
       function pct(v) { return Math.round(v * 100) + "%" }
       function level(v, muted) { // Omarchy's outputVolumeName
@@ -676,14 +697,15 @@ ShellRoot {
       }
       Item { implicitHeight: 6 }
       Repeater {
-        model: d.sinks || []
+        model: vp.sinkKeys
         Row {
-          required property var modelData
-          icon: modelData.glyph
-          text: modelData.label
-          active: modelData.default
-          detail: modelData.default ? "\u2713" : ""
-          onClicked: if (!modelData.default) shell.run(["output", modelData.name])
+          required property string modelData
+          readonly property var it: vp.find(vp.d.sinks, "name", modelData)
+          icon: it.glyph || ""
+          text: it.label || ""
+          active: !!it.default
+          detail: it.default ? "\u2713" : ""
+          onClicked: if (!it.default) shell.run(["output", modelData])
         }
       }
 
@@ -707,14 +729,15 @@ ShellRoot {
       }
       Item { implicitHeight: 6 }
       Repeater {
-        model: d.sources || []
+        model: vp.sourceKeys
         Row {
-          required property var modelData
-          icon: modelData.glyph
-          text: modelData.label
-          active: modelData.default
-          detail: modelData.default ? "\u2713" : ""
-          onClicked: if (!modelData.default) shell.run(["input", modelData.name])
+          required property string modelData
+          readonly property var it: vp.find(vp.d.sources, "name", modelData)
+          icon: it.glyph || ""
+          text: it.label || ""
+          active: !!it.default
+          detail: it.default ? "\u2713" : ""
+          onClicked: if (!it.default) shell.run(["input", modelData])
         }
       }
 
@@ -722,28 +745,29 @@ ShellRoot {
       Separator { visible: (d.streams || []).length > 0 }
       Section { visible: (d.streams || []).length > 0; text: "Apps" }
       Repeater {
-        model: d.streams || []
+        model: vp.streamKeys
         ColumnLayout {
           id: st
-          required property var modelData
+          required property string modelData // the stream's index
+          readonly property var it: vp.find(vp.d.streams, "index", modelData)
           Layout.fillWidth: true
           Layout.bottomMargin: 8
           spacing: 2
           Row {
-            icon: st.modelData.muted ? "\udb81\udf5f" : "\udb81\udd7e"
-            text: st.modelData.label
-            dimmed: st.modelData.muted
+            icon: st.it.muted ? "\udb81\udf5f" : "\udb81\udd7e"
+            text: st.it.label || ""
+            dimmed: !!st.it.muted
             detail: vp.pct(stLevel.live)
-            onClicked: shell.run(["mute", "stream", String(st.modelData.index)])
+            onClicked: shell.run(["mute", "stream", st.modelData])
           }
           Level {
             id: stLevel
-            key: "stream:" + st.modelData.index
+            key: "stream:" + st.modelData
             maximum: 1.5
-            value: st.modelData.volume
-            muted: st.modelData.muted
-            onMoved: function(v) { shell.set(["volume", "stream", String(st.modelData.index), Math.round(v * 100)]) }
-            onRightClicked: shell.run(["mute", "stream", String(st.modelData.index)])
+            value: st.it.volume || 0
+            muted: !!st.it.muted
+            onMoved: function(v) { shell.set(["volume", "stream", st.modelData, Math.round(v * 100)]) }
+            onRightClicked: shell.run(["mute", "stream", st.modelData])
           }
         }
       }

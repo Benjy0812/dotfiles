@@ -127,7 +127,8 @@ inside a row), so it stays as the fallback without Quickshell.
   microphones; Apps, a slider per playing stream (to 150%) and a mute button.
   Drag a slider, or click it and use Left / Right: 5% steps, snapping to the
   next multiple of 5 (46 → 50, 57 → 55); the slider keeps focus when the
-  list refreshes. Right click mutes. `popup/tests/tst_volume_slider.qml`
+  list refreshes. Holding a key or dragging moves the knob at once and
+  writes the volume at most every 50 ms; rows update in place. Right click mutes. `popup/tests/tst_volume_slider.qml`
   tests the keys (`./tests.bash`, when `qmltestrunner` is installed).
   The scroll wheel never moves a slider, it only scrolls the popup. It
   updates as soon as PipeWire changes (`pactl subscribe`). Left out from

@@ -37,6 +37,7 @@ ShellRoot {
   property string query: ""
   property bool dragging: false   // a volume slider is held: no refresh under it
   property var pending: null      // the latest slider value, sent by setTimer
+  property string focusKey: ""    // the slider with keyboard focus, kept across refreshes
 
   function set(args) { pending = args; if (!setTimer.running) setTimer.start() }
 
@@ -231,65 +232,17 @@ ShellRoot {
     }
   }
 
-  // A volume slider. Drag it, or click it and use Left / Right (5% steps).
-  // The wheel never moves it: no onWheel, so scrolling reaches the Flickable
-  // and scrolls the list. Right click mutes, as in Omarchy.
-  component Level: Item {
-    id: lv
-    property real value: 0
-    property real maximum: 1
-    property bool muted: false
-    property real live: value
-    signal moved(real v)
-    signal rightClicked()
+  // A volume slider (VolumeSlider.qml) in the popup's layout and colours.
+  component Level: VolumeSlider {
     Layout.fillWidth: true
     Layout.leftMargin: 18
     Layout.rightMargin: 18
-    implicitHeight: 18
-    activeFocusOnTab: true
-    opacity: muted ? 0.5 : 1
-    onValueChanged: if (!drag.pressed) live = value
-    function put(v) {
-      v = Math.max(0, Math.min(maximum, Math.round(v * 100) / 100))
-      live = v
-      moved(v)
-    }
-    Keys.onLeftPressed: put(live - 0.05)
-    Keys.onRightPressed: put(live + 0.05)
-    Rectangle { // track
-      anchors.verticalCenter: parent.verticalCenter
-      width: parent.width; height: 4
-      color: shell.line
-      Rectangle { width: parent.width * Math.min(1, lv.live / lv.maximum); height: parent.height; color: lv.activeFocus ? "#ffffff" : shell.fg }
-      Rectangle { // 100% mark on a slider that goes past it
-        visible: lv.maximum > 1
-        x: parent.width / lv.maximum - 1; y: -3; width: 1; height: 10
-        color: shell.dim
-      }
-    }
-    Rectangle { // knob
-      width: 12; height: 12
-      anchors.verticalCenter: parent.verticalCenter
-      x: (parent.width - width) * Math.min(1, lv.live / lv.maximum)
-      color: lv.activeFocus ? "#ffffff" : shell.fg
-    }
-    MouseArea {
-      id: drag
-      anchors.fill: parent
-      acceptedButtons: Qt.LeftButton | Qt.RightButton
-      preventStealing: true
-      cursorShape: Qt.PointingHandCursor
-      function at(x) { lv.put(Math.round(Math.max(0, Math.min(1, x / width)) * lv.maximum / 0.01) * 0.01) }
-      onPressed: function(e) {
-        lv.forceActiveFocus()
-        if (e.button === Qt.RightButton) { lv.rightClicked(); return }
-        shell.dragging = true
-        at(e.x)
-      }
-      onPositionChanged: function(e) { if (pressed && e.buttons & Qt.LeftButton) at(e.x) }
-      onReleased: shell.dragging = false
-      onCanceled: shell.dragging = false
-    }
+    line: shell.line
+    fg: shell.fg
+    dim: shell.dim
+    focusKey: shell.focusKey
+    onFocused: function(k) { shell.focusKey = k }
+    onDraggingChanged: shell.dragging = dragging
   }
 
   // A list row: icon, text, grey detail, optional trailing buttons.
@@ -714,6 +667,7 @@ ShellRoot {
       }
       Level {
         id: outLevel
+        key: "output"
         visible: !!out
         value: out ? out.volume : 0
         muted: !!out && out.muted
@@ -744,6 +698,7 @@ ShellRoot {
       }
       Level {
         id: inLevel
+        key: "input"
         visible: !!inp
         value: inp ? inp.volume : 0
         muted: !!inp && inp.muted
@@ -783,6 +738,7 @@ ShellRoot {
           }
           Level {
             id: stLevel
+            key: "stream:" + st.modelData.index
             maximum: 1.5
             value: st.modelData.volume
             muted: st.modelData.muted

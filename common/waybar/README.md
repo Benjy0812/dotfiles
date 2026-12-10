@@ -125,7 +125,10 @@ inside a row), so it stays as the fallback without Quickshell.
   (output and input) or unmutes it; Output with its slider and the output
   devices (click one to make it the default); Input the same for
   microphones; Apps, a slider per playing stream (to 150%) and a mute button.
-  Drag a slider, or click it and use Left / Right (5%); right click mutes.
+  Drag a slider, or click it and use Left / Right: 5% steps, snapping to the
+  next multiple of 5 (46 → 50, 57 → 55); the slider keeps focus when the
+  list refreshes. Right click mutes. `popup/tests/tst_volume_slider.qml`
+  tests the keys (`./tests.bash`, when `qmltestrunner` is installed).
   The scroll wheel never moves a slider, it only scrolls the popup. It
   updates as soon as PipeWire changes (`pactl subscribe`). Left out from
   Omarchy's panel: the level meters, EasyEffects and speaker-tuning

@@ -1,10 +1,10 @@
 // Bar popups for Waybar: the Tailscale, Wi-Fi and Bluetooth panels of Omarchy's
 // bar (plugins/panels/tailscale, network, bluetooth), rebuilt in plain QtQuick
-// in the bar's own colours, and the workspace groups list. scripts/menu.sh
-// --popup starts one per click:
-//   qs -p ~/.config/waybar/popup   with WAYBAR_POPUP=tailscale|wifi|bluetooth|workspaces and
+// in the bar's own colours, Omarchy's audio panel (plugins/panels/audio) and the
+// workspace groups list. scripts/menu.sh --popup starts one per click:
+//   qs -p ~/.config/waybar/popup   with WAYBAR_POPUP=tailscale|wifi|bluetooth|volume|workspaces and
 //   WAYBAR_POPUP_OUTPUT / _X / _Y (placement), _SCRIPTS (scripts dir), _ALPHA.
-// Data and actions go through scripts/tailscale.sh, wifi.sh, bluetooth.sh and workspaces.sh
+// Data and actions go through scripts/tailscale.sh, wifi.sh, bluetooth.sh, volume.sh and workspaces.sh
 // (`panel` prints JSON). Esc or a click outside (menu.sh --click) closes it.
 import QtQuick
 import QtQuick.Layouts
@@ -35,6 +35,10 @@ ShellRoot {
   property string failure: ""   // its error
   property string passwordFor: "" // Wi-Fi row asking for a password
   property string query: ""
+  property bool dragging: false   // a volume slider is held: no refresh under it
+  property var pending: null      // the latest slider value, sent by setTimer
+
+  function set(args) { pending = args; if (!setTimer.running) setTimer.start() }
 
   function run(args) { // an action, then fresh data
     actionProc.command = [script].concat(args)
@@ -73,6 +77,18 @@ ShellRoot {
       dataProc.running = true
     }
   }
+  // Volume: sliders send at most every 50 ms; PipeWire changes refresh at once.
+  Timer {
+    id: setTimer
+    interval: 50
+    onTriggered: if (shell.pending) { Quickshell.execDetached([shell.script].concat(shell.pending)); shell.pending = null }
+  }
+  Process {
+    running: shell.kind === "volume"
+    command: ["setpriv", "--pdeathsig", "TERM", "pactl", "subscribe"] // exits with the popup, however it ends
+    stdout: SplitParser { onRead: if (!shell.dragging) refresh.restart() }
+  }
+  Timer { id: refresh; interval: 30; onTriggered: if (!dataProc.running) dataProc.running = true }
   Timer { interval: 5000; repeat: true; running: true; onTriggered: if (!dataProc.running && !actionProc.running) dataProc.running = true }
 
   PanelWindow {
@@ -114,7 +130,7 @@ ShellRoot {
           Loader {
             Layout.fillWidth: true
             sourceComponent: shell.kind === "wifi" ? wifiPanel : shell.kind === "bluetooth" ? bluetoothPanel
-              : shell.kind === "workspaces" ? workspacesPanel : tailscalePanel
+              : shell.kind === "workspaces" ? workspacesPanel : shell.kind === "volume" ? volumePanel : tailscalePanel
           }
         }
       }
@@ -212,6 +228,67 @@ ShellRoot {
         color: tm.on ? shell.fg : shell.faint
         opacity: row === 1 || (row === 2 && col === 1) ? 1 : 0.24
       }
+    }
+  }
+
+  // A volume slider. Drag it, or click it and use Left / Right (5% steps).
+  // The wheel never moves it: no onWheel, so scrolling reaches the Flickable
+  // and scrolls the list. Right click mutes, as in Omarchy.
+  component Level: Item {
+    id: lv
+    property real value: 0
+    property real maximum: 1
+    property bool muted: false
+    property real live: value
+    signal moved(real v)
+    signal rightClicked()
+    Layout.fillWidth: true
+    Layout.leftMargin: 18
+    Layout.rightMargin: 18
+    implicitHeight: 18
+    activeFocusOnTab: true
+    opacity: muted ? 0.5 : 1
+    onValueChanged: if (!drag.pressed) live = value
+    function put(v) {
+      v = Math.max(0, Math.min(maximum, Math.round(v * 100) / 100))
+      live = v
+      moved(v)
+    }
+    Keys.onLeftPressed: put(live - 0.05)
+    Keys.onRightPressed: put(live + 0.05)
+    Rectangle { // track
+      anchors.verticalCenter: parent.verticalCenter
+      width: parent.width; height: 4
+      color: shell.line
+      Rectangle { width: parent.width * Math.min(1, lv.live / lv.maximum); height: parent.height; color: lv.activeFocus ? "#ffffff" : shell.fg }
+      Rectangle { // 100% mark on a slider that goes past it
+        visible: lv.maximum > 1
+        x: parent.width / lv.maximum - 1; y: -3; width: 1; height: 10
+        color: shell.dim
+      }
+    }
+    Rectangle { // knob
+      width: 12; height: 12
+      anchors.verticalCenter: parent.verticalCenter
+      x: (parent.width - width) * Math.min(1, lv.live / lv.maximum)
+      color: lv.activeFocus ? "#ffffff" : shell.fg
+    }
+    MouseArea {
+      id: drag
+      anchors.fill: parent
+      acceptedButtons: Qt.LeftButton | Qt.RightButton
+      preventStealing: true
+      cursorShape: Qt.PointingHandCursor
+      function at(x) { lv.put(Math.round(Math.max(0, Math.min(1, x / width)) * lv.maximum / 0.01) * 0.01) }
+      onPressed: function(e) {
+        lv.forceActiveFocus()
+        if (e.button === Qt.RightButton) { lv.rightClicked(); return }
+        shell.dragging = true
+        at(e.x)
+      }
+      onPositionChanged: function(e) { if (pressed && e.buttons & Qt.LeftButton) at(e.x) }
+      onReleased: shell.dragging = false
+      onCanceled: shell.dragging = false
     }
   }
 
@@ -591,6 +668,126 @@ ShellRoot {
           onClicked: {
             Quickshell.execDetached([shell.script, "group", String(modelData.group)])
             Qt.quit()
+          }
+        }
+      }
+      Item { implicitHeight: 10 }
+    }
+  }
+
+  // ---------------------------------------------------------------- Volume
+
+  Component {
+    id: volumePanel
+    ColumnLayout {
+      id: vp
+      spacing: 0
+      readonly property var d: shell.data
+      readonly property var out: d.output
+      readonly property var inp: d.input
+      // Omarchy's hero switch: on while something is audible.
+      readonly property bool audible: (!!out && !out.muted) || (!!inp && !inp.muted)
+
+      function pct(v) { return Math.round(v * 100) + "%" }
+      function level(v, muted) { // Omarchy's outputVolumeName
+        if (muted) return "Muted"
+        var p = Math.round(v * 100)
+        return p === 0 ? "Silenced" : p >= 100 ? "Concert hall" : p >= 85 ? "Party mode" : p >= 70 ? "Cranked up"
+          : p >= 50 ? "Steady groove" : p >= 30 ? "Easy listening" : p >= 15 ? "Murmur" : "Whisper"
+      }
+
+      Hero {
+        icon: out ? out.icon : "\udb81\udf5f"
+        title: "Audio"
+        meta: !shell.loaded ? "Loading…" : out ? level(outLevel.live, out.muted).toUpperCase() : "No output"
+        Switch { visible: shell.loaded && (!!out || !!inp); checked: vp.audible; onToggled: shell.run(["mute-all"]) }
+      }
+
+      // ---- Output
+      Separator { visible: !!out }
+      RowLayout {
+        visible: !!out
+        Layout.fillWidth: true
+        Layout.rightMargin: 18
+        Section { text: "Output" }
+        Label { text: vp.pct(outLevel.live); color: shell.dim; font.pixelSize: 10; font.bold: true; Layout.topMargin: 8 }
+      }
+      Level {
+        id: outLevel
+        visible: !!out
+        value: out ? out.volume : 0
+        muted: !!out && out.muted
+        onMoved: function(v) { shell.set(["volume", "sink", out.name, Math.round(v * 100)]) }
+        onRightClicked: shell.run(["mute", "sink", out.name])
+      }
+      Item { implicitHeight: 6 }
+      Repeater {
+        model: d.sinks || []
+        Row {
+          required property var modelData
+          icon: modelData.glyph
+          text: modelData.label
+          active: modelData.default
+          detail: modelData.default ? "\u2713" : ""
+          onClicked: if (!modelData.default) shell.run(["output", modelData.name])
+        }
+      }
+
+      // ---- Input
+      Separator { visible: !!inp }
+      RowLayout {
+        visible: !!inp
+        Layout.fillWidth: true
+        Layout.rightMargin: 18
+        Section { text: "Input" }
+        Label { text: vp.pct(inLevel.live); color: shell.dim; font.pixelSize: 10; font.bold: true; Layout.topMargin: 8 }
+      }
+      Level {
+        id: inLevel
+        visible: !!inp
+        value: inp ? inp.volume : 0
+        muted: !!inp && inp.muted
+        onMoved: function(v) { shell.set(["volume", "source", inp.name, Math.round(v * 100)]) }
+        onRightClicked: shell.run(["mute", "source", inp.name])
+      }
+      Item { implicitHeight: 6 }
+      Repeater {
+        model: d.sources || []
+        Row {
+          required property var modelData
+          icon: modelData.glyph
+          text: modelData.label
+          active: modelData.default
+          detail: modelData.default ? "\u2713" : ""
+          onClicked: if (!modelData.default) shell.run(["input", modelData.name])
+        }
+      }
+
+      // ---- Per-app streams
+      Separator { visible: (d.streams || []).length > 0 }
+      Section { visible: (d.streams || []).length > 0; text: "Apps" }
+      Repeater {
+        model: d.streams || []
+        ColumnLayout {
+          id: st
+          required property var modelData
+          Layout.fillWidth: true
+          Layout.bottomMargin: 8
+          spacing: 2
+          Row {
+            icon: st.modelData.muted ? "\udb81\udf5f" : "\udb81\udd7e"
+            text: st.modelData.label
+            dimmed: st.modelData.muted
+            detail: vp.pct(stLevel.live)
+            onClicked: shell.run(["mute", "stream", String(st.modelData.index)])
+          }
+          Level {
+            id: stLevel
+            maximum: 1.5
+            value: st.modelData.volume
+            muted: st.modelData.muted
+            onMoved: function(v) { shell.set(["volume", "stream", String(st.modelData.index), Math.round(v * 100)]) }
+            onRightClicked: shell.run(["mute", "stream", String(st.modelData.index)])
           }
         }
       }

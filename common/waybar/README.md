@@ -13,6 +13,7 @@ screen.
 - `socat`, `jq` (workspace events, JSON)
 - `networkmanager` (`nmcli`)
 - `bluez-utils` (`bluetoothctl`)
+- `libpulse` (`pactl`) and `wireplumber` (`wpctl`) on PipeWire (volume)
 - `libnotify` (`notify-send`)
 - `tailscale` (optional; the module shows offline without it), `wl-copy` for its copy actions
 - a Nerd Font (the style uses JetBrainsMono Nerd Font)
@@ -27,9 +28,10 @@ screen.
 | `scripts/peek.sh`       | `show` / `hide` on Super; `watch` for hover and top edge     |
 | `scripts/workspaces.sh` | Group label and workspace numbers; groups popup              |
 | `scripts/tailscale.sh`  | Tailscale status and bar icon; `menu` and `toggle` on click  |
+| `scripts/volume.sh`     | Output volume; `menu`, `toggle`, `up` / `down`; audio popup  |
 | `scripts/menu.sh`       | Omarchy-style fuzzel menus under the clicked module; closing |
 | `icons/tailscale-*`     | The Tailscale mark (3x3 dots), on and off; SVG source + PNG  |
-| `popup/shell.qml`       | Quickshell Tailscale, Wi-Fi, Bluetooth and groups popups     |
+| `popup/shell.qml`       | Quickshell Tailscale, Wi-Fi, Bluetooth, audio, groups popups |
 | `scripts/wifi.sh`       | fuzzel menu over `nmcli`                                     |
 | `scripts/bluetooth.sh`  | fuzzel menu over `bluetoothctl`: power, pair, join           |
 
@@ -94,7 +96,7 @@ autostart in `hypr.lua` starts it again without `style.css` and sends a
 notification, so the bar still shows (unstyled) until the error is fixed; run
 `waybar` in a terminal to see the error.
 
-## Popups (Tailscale, Wi-Fi, Bluetooth)
+## Popups (Tailscale, Wi-Fi, Bluetooth, audio)
 
 With Quickshell installed (`qs`, as on Omarchy), the Tailscale, Wi-Fi and Bluetooth
 icons open `popup/shell.qml` instead of a fuzzel menu: Omarchy's Tailscale, network and
@@ -118,8 +120,20 @@ inside a row), so it stays as the fallback without Quickshell.
   connect) a new device; paired ones can be forgotten. It shows known devices
   at once and scans in the background, updating in place. Unnamed devices go
   last.
-- Data and actions come from `tailscale.sh panel`, `wifi.sh panel` and
-  `bluetooth.sh panel` (JSON),
+- **Audio** (the volume icon; Omarchy's audio panel): the output icon, a
+  level name (Murmur, Steady groove, ...) and a switch that mutes everything
+  (output and input) or unmutes it; Output with its slider and the output
+  devices (click one to make it the default); Input the same for
+  microphones; Apps, a slider per playing stream (to 150%) and a mute button.
+  Drag a slider, or click it and use Left / Right (5%); right click mutes.
+  The scroll wheel never moves a slider, it only scrolls the popup. It
+  updates as soon as PipeWire changes (`pactl subscribe`). Left out from
+  Omarchy's panel: the level meters, EasyEffects and speaker-tuning
+  handling (the slider sets the default output itself), naming streams after
+  their media player, and its j/k keyboard cursor (Tab moves between
+  sliders instead).
+- Data and actions come from `tailscale.sh panel`, `wifi.sh panel`,
+  `bluetooth.sh panel` and `volume.sh panel` (JSON),
   so the QML holds no logic of its own. Placement, one menu at a time, closing
   on an outside click and keeping the bar shown work as for the menus below
   (`menu.sh --popup`).

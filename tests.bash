@@ -450,7 +450,7 @@ vol volume stream 9 120
 vol mute-all # the output is still audible, so this mutes both
 check "volume actions reach pactl" test "$(tr '\n' '|' <"$T/pactl")" == \
   "pactl set-sink-input-volume 9 120%|pactl set-sink-mute @DEFAULT_SINK@ 1|pactl set-source-mute @DEFAULT_SOURCE@ 1|"
-check "volume popup slider ignores the scroll wheel" bash -c "! sed -n '/component Level/,/^  }/p' '$REPO/common/waybar/popup/shell.qml' | grep -q onWheel"
+check "volume popup slider ignores the scroll wheel" bash -c "! grep -q 'onWheel:' '$REPO/common/waybar/popup/VolumeSlider.qml'"
 # Waybar exits when style.css fails to load. Files are linked one by one, so an
 # @import'ed file can be missing from ~/.config/waybar after a pull.
 check "waybar style.css imports no other file" bash -c "! grep -q '@import' '$REPO/common/waybar/style.css'"
@@ -493,6 +493,15 @@ check "workspaces panel lists every group with its windows" \
 mkdir -p "$T/wscache" && printf '%s\n' '{"text":"1"}' '{"text":"2"}' >"$T/wscache/waybar-ws.M"
 check "workspaces slot N prints line N of its monitor's slots" \
   test "$(XDG_RUNTIME_DIR=$T/wscache WAYBAR_OUTPUT_NAME=M "$WB/workspaces.sh" slot 2)" == '{"text":"2"}'
+
+# The audio popup's slider (Qt Quick), when qmltestrunner is installed.
+qmltest=$(command -v qmltestrunner6 qmltestrunner /usr/lib/qt6/bin/qmltestrunner 2>/dev/null | head -n1)
+if [[ -n $qmltest ]]; then
+  check "volume slider: arrow keys snap to 5% and survive a rebuild" \
+    env QT_QPA_PLATFORM=offscreen "$qmltest" -input "$REPO/common/waybar/popup/tests/tst_volume_slider.qml"
+else
+  echo "  skip  volume slider keys (qmltestrunner not installed)"
+fi
 
 for t in "$REPO"/profiles/*/omarchy/plugins/*/test_*; do
   name="$(basename "$(dirname "$t")")/$(basename "$t")"

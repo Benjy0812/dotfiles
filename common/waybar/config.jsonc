@@ -27,7 +27,13 @@
     "custom/ws10",
   ],
   "modules-center": ["clock"],
-  "modules-right": ["tray", "image#tailscale", "bluetooth", "network"],
+  "modules-right": [
+    "tray",
+    "custom/volume",
+    "image#tailscale",
+    "bluetooth",
+    "network",
+  ],
 
   // The group label (G1-G3): click or scroll for the next / previous group,
   // right click for the groups popup. Its script also feeds custom/ws1-10, the
@@ -141,6 +147,18 @@
     "signal": 8,
     "on-click": "~/.config/waybar/scripts/tailscale.sh menu",
     "on-click-right": "~/.config/waybar/scripts/tailscale.sh toggle",
+  },
+
+  // Output volume. Click: Omarchy's audio panel as a popup. Right click: mute.
+  // Scroll: 5% (scrolling inside the popup only scrolls it).
+  "custom/volume": {
+    "tooltip": false,
+    "exec": "~/.config/waybar/scripts/volume.sh",
+    "return-type": "json",
+    "on-click": "~/.config/waybar/scripts/volume.sh menu",
+    "on-click-right": "~/.config/waybar/scripts/volume.sh toggle",
+    "on-scroll-up": "~/.config/waybar/scripts/volume.sh up",
+    "on-scroll-down": "~/.config/waybar/scripts/volume.sh down",
   },
 
   "bluetooth": {

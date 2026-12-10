@@ -427,6 +427,30 @@ JSON
 check "tailscale bar icon is the bright mark when running" test -f "$(PATH="$T/tsbin:$PATH" "$WB/tailscale.sh" icon | grep '/icons/tailscale-on.png$')"
 check "tailscale menu lists exit nodes and machines, online first" test "$(ts_list)" == \
   "󰐥  Turn Tailscale off|󰈂  Stop using the exit node|󰈂  Exit node: exit  ✓|󰍹  exit  100.2.2.2  linux|󰶐  zed  100.1.1.1  linux|"
+# volume.sh, with a stub pactl: the default output (60%, headphones) drives the
+# bar; the popup lists outputs, real inputs (no monitors) and app streams.
+mkdir -p "$T/pabin"
+cat >"$T/pabin/pactl" <<'SH'
+#!/bin/sh
+case "$*" in
+  "-f json info") echo '{"default_sink_name":"hp","default_source_name":"mic"}' ;;
+  "-f json list sinks") echo '[{"index":1,"name":"hdmi","description":"HDMI Audio Output","mute":false,"volume":{"front-left":{"value":32768}},"properties":{"node.nick":"LG TV","device.icon_name":"audio-card"}},{"index":2,"name":"hp","description":"USB Headset","mute":false,"volume":{"front-left":{"value":39322},"front-right":{"value":39322}},"properties":{}}]' ;;
+  "-f json list sources") echo '[{"index":3,"name":"hp.monitor","description":"Monitor of USB Headset","monitor_source":"hp","mute":false,"volume":{},"properties":{}},{"index":4,"name":"mic","description":"Built-in Audio Microphones Input","monitor_source":"","mute":true,"volume":{"mono":{"value":65536}},"properties":{}}]' ;;
+  "-f json list sink-inputs") echo '[{"index":9,"mute":false,"volume":{"front-left":{"value":98304}},"properties":{"application.name":"Firefox","media.name":"Video"}}]' ;;
+  *) echo "pactl $*" >>"$PACTL_LOG" ;;
+esac
+SH
+chmod +x "$T/pabin/pactl"
+vol() { PACTL_LOG="$T/pactl" PATH="$T/pabin:$PATH" "$WB/volume.sh" "$@"; }
+check "volume bar shows the default output's level and headphone icon" test "$(vol bar)" == '{"text":"󰋋 60%","class":"on"}'
+check "volume panel lists outputs, real inputs and app streams" test "$(vol panel | jq -c '[[.sinks[] | [.label, .glyph, .default]], [.sources[] | [.label, .default, .muted]], [.streams[] | [.label, .volume]]]')" == \
+  '[[["LG TV","󰍹",false],["USB Headset","󰋋",true]],[["Microphone",true,true]],[["Firefox",1.5]]]'
+rm -f "$T/pactl"
+vol volume stream 9 120
+vol mute-all # the output is still audible, so this mutes both
+check "volume actions reach pactl" test "$(tr '\n' '|' <"$T/pactl")" == \
+  "pactl set-sink-input-volume 9 120%|pactl set-sink-mute @DEFAULT_SINK@ 1|pactl set-source-mute @DEFAULT_SOURCE@ 1|"
+check "volume popup slider ignores the scroll wheel" bash -c "! sed -n '/component Level/,/^  }/p' '$REPO/common/waybar/popup/shell.qml' | grep -q onWheel"
 # Waybar exits when style.css fails to load. Files are linked one by one, so an
 # @import'ed file can be missing from ~/.config/waybar after a pull.
 check "waybar style.css imports no other file" bash -c "! grep -q '@import' '$REPO/common/waybar/style.css'"

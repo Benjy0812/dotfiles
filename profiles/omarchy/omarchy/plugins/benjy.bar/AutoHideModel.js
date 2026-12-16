@@ -1,3 +1,4 @@
+// Based on Omarchy (MIT, © David Heinemeier Hansson); see THIRD_PARTY_LICENSES.
 // Pure show/hide decision for benjy.bar AutoHide.qml; tested by test_autohide.js.
 // s: { shown, edgeSince, hideAt, screen }
 // i: { now, y (local to the cursor's monitor), mon (cursor's monitor), focused,

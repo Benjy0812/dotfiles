@@ -1,3 +1,4 @@
+-- Based on Omarchy (MIT, © David Heinemeier Hansson); see THIRD_PARTY_LICENSES.
 -- Hyprland half of the benjy.bar auto-hide (AutoHide.qml): peek the bar while
 -- either Super key is held. The press is a bind; the release comes from the raw
 -- key event, which fires before binds, so other Super binds (workspace switches)

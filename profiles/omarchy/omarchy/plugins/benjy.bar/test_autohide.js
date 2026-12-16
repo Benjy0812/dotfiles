@@ -1,3 +1,4 @@
+// Based on Omarchy (MIT, © David Heinemeier Hansson); see THIRD_PARTY_LICENSES.
 // Run: node ~/.config/omarchy/plugins/benjy.bar/test_autohide.js
 const assert = require("assert");
 const M = require("./AutoHideModel.js");

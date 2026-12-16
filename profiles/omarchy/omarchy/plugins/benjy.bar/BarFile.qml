@@ -1,3 +1,4 @@
+// Based on Omarchy (MIT, © David Heinemeier Hansson); see THIRD_PARTY_LICENSES.
 import QtQuick
 import Quickshell.Io
 

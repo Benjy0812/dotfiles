@@ -81,11 +81,68 @@ Item {
         { tag: "55 left", value: 0.55, max: 1, key: Qt.Key_Left, want: 50 },
         { tag: "98 right stops at 100", value: 0.98, max: 1, key: Qt.Key_Right, want: 100 },
         { tag: "148 right stops at 150", value: 1.48, max: 1.5, key: Qt.Key_Right, want: 150 },
-        { tag: "2 left stops at 0", value: 0.02, max: 1, key: Qt.Key_Left, want: 0 }
+        { tag: "2 left stops at 0", value: 0.02, max: 1, key: Qt.Key_Left, want: 0 },
+        { tag: "app 98 right stops at 100", value: 0.98, max: 1.5, key: Qt.Key_Right, want: 100 },
+        { tag: "app 102 left stops at 100", value: 1.02, max: 1.5, key: Qt.Key_Left, want: 100 },
+        { tag: "app 100 right, a fresh press, goes past", value: 1, max: 1.5, key: Qt.Key_Right, want: 105 },
+        { tag: "app 100 left, a fresh press, goes below", value: 1, max: 1.5, key: Qt.Key_Left, want: 95 }
       ]
     }
     function test_steps_snap_to_multiples_of_5(d) {
       compare(press(d.value, d.max, d.key), d.want)
+    }
+
+    // A held key: the first press is fresh, the rest are auto-repeats, which
+    // the key handler passes to step() as repeat (keyClick can't send those).
+    function hold(value, maximum, dir, n) {
+      var key = dir > 0 ? Qt.Key_Right : Qt.Key_Left
+      plain.maximum = maximum
+      plain.value = value
+      plain.live = value
+      plain.forceActiveFocus()
+      keyClick(key)
+      var seen = [Math.round(plain.live * 100)]
+      for (var i = 1; i < n; i++) {
+        plain.step(dir, true)
+        seen.push(Math.round(plain.live * 100))
+      }
+      return seen
+    }
+
+    function test_a_held_key_stops_at_100_on_an_app_slider() {
+      compare(hold(0.80, 1.5, 1, 7), [85, 90, 95, 100, 100, 100, 100], "held Right stops at 100")
+      keyClick(Qt.Key_Right)
+      compare(Math.round(plain.live * 100), 105, "a fresh press goes past it")
+      compare(hold(1.20, 1.5, -1, 7), [115, 110, 105, 100, 100, 100, 100], "held Left stops at 100")
+      keyClick(Qt.Key_Left)
+      compare(Math.round(plain.live * 100), 95, "a fresh press goes below it")
+      compare(hold(1, 1.5, 1, 3), [105, 110, 115], "held from 100 it moves on")
+    }
+
+    function test_an_output_slider_is_not_sticky() {
+      compare(hold(1, 1, -1, 3), [95, 90, 85])
+    }
+
+    // 360 px for 150%: 2.4 px per percent.
+    function drag(maximum, xs) {
+      plain.maximum = maximum
+      mousePress(plain, xs[0], 9)
+      var seen = [Math.round(plain.live * 100)]
+      for (var i = 1; i < xs.length; i++) {
+        mouseMove(plain, xs[i], 9)
+        seen.push(Math.round(plain.live * 100))
+      }
+      mouseRelease(plain, xs[xs.length - 1], 9)
+      return seen
+    }
+
+    function test_a_drag_holds_at_100_from_97_to_103() {
+      compare(drag(1.5, [216, 231, 233, 240, 247, 250, 264]), [90, 96, 100, 100, 100, 104, 110], "up")
+      compare(drag(1.5, [264, 250, 247, 233, 231, 216]), [110, 104, 100, 100, 96, 90], "and back down")
+    }
+
+    function test_an_output_slider_drag_is_not_sticky() {
+      compare(drag(1, [349, 353]), [97, 98]) // 360 px for 100%
     }
 
     function test_holding_a_key_moves_smoothly() {

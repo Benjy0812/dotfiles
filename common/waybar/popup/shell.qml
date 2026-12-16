@@ -26,6 +26,7 @@ ShellRoot {
   readonly property color faint: "#555555"
   readonly property color line: "#333333"
   readonly property color hover: Qt.rgba(1, 1, 1, 0.08)
+  readonly property color selected: Qt.rgba(1, 1, 1, 0.12) // the menus' selection (fuzzel ffffff1f)
   readonly property string font: "JetBrainsMono Nerd Font"
 
   property var data: ({})
@@ -260,13 +261,14 @@ ShellRoot {
     property string detail
     property bool active: false
     property bool dimmed: false
+    property bool selected: false // tinted like a selected menu entry
     default property alias trailing: tail.data
     signal clicked()
     Layout.fillWidth: true
     Layout.leftMargin: 8
     Layout.rightMargin: 8
     implicitHeight: 30
-    color: mouse.containsMouse ? shell.hover : "transparent"
+    color: selected ? shell.selected : mouse.containsMouse ? shell.hover : "transparent"
     MouseArea { id: mouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: row.clicked() }
     RowLayout {
       anchors.fill: parent
@@ -704,6 +706,7 @@ ShellRoot {
           icon: it.glyph || ""
           text: it.label || ""
           active: !!it.default
+          selected: !!it.default
           detail: it.default ? "\u2713" : ""
           onClicked: if (!it.default) shell.run(["output", modelData])
         }
@@ -736,6 +739,7 @@ ShellRoot {
           icon: it.glyph || ""
           text: it.label || ""
           active: !!it.default
+          selected: !!it.default
           detail: it.default ? "\u2713" : ""
           onClicked: if (!it.default) shell.run(["input", modelData])
         }

@@ -5,6 +5,8 @@
 !.prettierignore
 !common/
 !README.md
+!LICENSE
+!THIRD_PARTY_LICENSES
 !dotfiles.bash
 !tests.bash
 !flake.nix

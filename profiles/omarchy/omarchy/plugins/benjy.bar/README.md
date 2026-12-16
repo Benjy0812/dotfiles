@@ -3,6 +3,9 @@
 Clone of Omarchy's `omarchy.bar` that auto-hides for OLED care. The bar overlays
 windows while it peeks, so nothing resizes.
 
+Based on Omarchy (MIT, © David Heinemeier Hansson); see
+[THIRD_PARTY_LICENSES](../../../../../THIRD_PARTY_LICENSES).
+
 - **Auto-hide on/off:** `SUPER+SHIFT+SPACE` (`omarchy toggle bar`). The `bar-off`
   flag on means auto-hide; off means a normal, always-visible bar.
 - **Peek:** hold Super, rest the cursor on the top edge, or switch workspace.

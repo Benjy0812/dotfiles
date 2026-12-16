@@ -57,3 +57,13 @@ listed stays out of git even when it's copied into the repo. That keeps out
 private and machine-specific data such as `gh/` (GitHub credentials), browser
 profiles, app state, generated Noctalia themes, and `fish_variables`.
 Add a new folder to the whitelist before committing it.
+
+## Licence
+
+The dotfiles are MIT-licensed, © Benjy0812; see [LICENSE](LICENSE).
+
+The bar code is based on [Omarchy](https://github.com/basecamp/omarchy) and also
+falls under Omarchy's MIT licence, © David Heinemeier Hansson. That covers the
+old `benjy.bar` plugin with its `bar.patch`, and the Waybar popups in
+`common/waybar/popup/`. [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES) lists them
+and has Omarchy's licence text.

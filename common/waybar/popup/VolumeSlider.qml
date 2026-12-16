@@ -1,3 +1,4 @@
+// Based on Omarchy (MIT, © David Heinemeier Hansson); see THIRD_PARTY_LICENSES.
 // A volume slider for the audio popup (shell.qml, Level). Drag it, or click it
 // and use Left / Right: 5% steps, snapping to the next multiple of 5 in that
 // direction (46 -> Right -> 50, 57 -> Left -> 55). Right click: rightClicked.

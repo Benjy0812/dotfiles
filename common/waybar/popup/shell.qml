@@ -1,3 +1,4 @@
+// Based on Omarchy (MIT, © David Heinemeier Hansson); see THIRD_PARTY_LICENSES.
 // Bar popups for Waybar: the Tailscale, Wi-Fi and Bluetooth panels of Omarchy's
 // bar (plugins/panels/tailscale, network, bluetooth), rebuilt in plain QtQuick
 // in the bar's own colours, Omarchy's audio panel (plugins/panels/audio) and the

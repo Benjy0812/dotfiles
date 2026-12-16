@@ -3,6 +3,10 @@
 // direction (46 -> Right -> 50, 57 -> Left -> 55). Right click: rightClicked.
 // The wheel never moves it: no onWheel, so scrolling reaches the Flickable.
 //
+// A slider that goes past 100% (apps, up to 150%) is sticky there: a drag
+// holds at 100% from 97 to 103%, and a key stepping across 100% stops on it.
+// A held key (auto-repeat) stays at 100%; a fresh press goes on past it.
+//
 // Keyboard focus survives a rebuild: when the app list changes, a new slider
 // whose key is the focused one (focusKey) takes focus back.
 //
@@ -49,12 +53,13 @@ Item {
     moved(live)
     throttle.restart()
   }
-  function step(dir) { // the next multiple of 5% in that direction
+  function step(dir, repeat) { // the next multiple of 5% in that direction
     var p = Math.round(live * 100)
+    if (repeat && p === 100 && maximum > 1) return // a held key stops at 100%
     put((dir > 0 ? Math.floor(p / 5) + 1 : Math.ceil(p / 5) - 1) * 5 / 100)
   }
-  Keys.onLeftPressed: { hold.restart(); step(-1) }
-  Keys.onRightPressed: { hold.restart(); step(1) }
+  Keys.onLeftPressed: function(e) { hold.restart(); step(-1, e.isAutoRepeat) }
+  Keys.onRightPressed: function(e) { hold.restart(); step(1, e.isAutoRepeat) }
   Timer { id: throttle; interval: 50; onTriggered: lv.send() }
   Timer { id: hold; interval: 400 }
 
@@ -81,7 +86,10 @@ Item {
     acceptedButtons: Qt.LeftButton | Qt.RightButton
     preventStealing: true
     cursorShape: Qt.PointingHandCursor
-    function at(x) { lv.put(Math.round(Math.max(0, Math.min(1, x / width)) * lv.maximum / 0.01) * 0.01) }
+    function at(x) {
+      var p = Math.round(Math.max(0, Math.min(1, x / width)) * lv.maximum * 100)
+      lv.put((lv.maximum > 1 && Math.abs(p - 100) <= 3 ? 100 : p) / 100) // holds at 100% from 97 to 103
+    }
     onPressed: function(e) {
       lv.forceActiveFocus()
       if (e.button === Qt.RightButton) { lv.rightClicked(); return }

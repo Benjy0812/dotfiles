@@ -160,16 +160,14 @@ ShellRoot {
     elide: Text.ElideRight
   }
 
-  // Omarchy's PanelSectionHeader: small bold grey caps.
+  // Omarchy's PanelSectionHeader: small grey sentence case.
   component Section: Label {
     Layout.fillWidth: true
     Layout.leftMargin: shell.pad
     Layout.topMargin: 12
     Layout.bottomMargin: 8
     color: shell.dim
-    font.pixelSize: 10
-    font.bold: true
-    font.capitalization: Font.AllUppercase
+    font.pixelSize: 11
   }
 
   component Separator: Rectangle {
@@ -194,7 +192,7 @@ ShellRoot {
       y: 3
       x: sw.checked ? sw.width - width - 3 : 3
       color: sw.checked ? shell.onFg : shell.dim
-      Behavior on x { NumberAnimation { duration: 120 } }
+      Behavior on x { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
     }
     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: sw.toggled() }
   }
@@ -210,12 +208,12 @@ ShellRoot {
     Layout.fillWidth: true
     Layout.margins: shell.pad
     spacing: 12
-    Label { visible: !parent.mark; text: parent.icon; font.pixelSize: 26 }
+    Label { visible: !parent.mark; text: parent.icon; font.pixelSize: 24 }
     TailscaleMark { visible: parent.mark; on: parent.markOn; size: 24 }
     ColumnLayout {
       Layout.fillWidth: true
       spacing: 2
-      Label { Layout.fillWidth: true; text: parent.parent.title; font.pixelSize: 15; font.bold: true; color: shell.strong }
+      Label { Layout.fillWidth: true; text: parent.parent.title; font.pixelSize: 15; color: shell.strong }
       Label { Layout.fillWidth: true; text: parent.parent.meta; color: shell.dim; font.pixelSize: 11 }
     }
     RowLayout { id: right; spacing: 8 }
@@ -285,7 +283,6 @@ ShellRoot {
         Layout.fillWidth: true
         text: row.text
         color: row.active ? shell.strong : (row.dimmed ? shell.faint : shell.fg)
-        font.bold: row.active
       }
       Label { text: row.detail; color: shell.dim; font.pixelSize: 11 }
       RowLayout { id: tail; spacing: 2 }
@@ -351,7 +348,7 @@ ShellRoot {
         mark: true
         markOn: on
         title: d.self ? d.self.name : "Tailscale"
-        meta: !shell.loaded ? "Loading…"
+        meta: !shell.loaded ? "Loading"
           : on ? "Connected · " + (d.self.ip || "") + (d.tailnet ? " · " + d.tailnet : "")
           : d.state === "NeedsLogin" ? "Needs login" : "Off"
         Switch { checked: on; onToggled: shell.run(["toggle"]) }
@@ -445,7 +442,7 @@ ShellRoot {
         title: !shell.loaded ? "Network"
           : link.type === "ethernet" ? "Ethernet"
           : current ? current.ssid : (d.radio ? "Not connected" : "Wi-Fi off")
-        meta: link.ip ? "Connected · " + link.dev : (shell.loaded ? "No connection" : "Loading…")
+        meta: link.ip ? "Connected · " + link.dev : (shell.loaded ? "No connection" : "Loading")
         Switch { checked: !!d.radio; onToggled: shell.run(["radio"]) }
       }
 
@@ -468,7 +465,7 @@ ShellRoot {
       }
 
       Separator { visible: !!d.radio }
-      Section { visible: !!d.radio; text: shell.scanning ? "Scanning for Wi-Fi networks…" : "Wi-Fi networks" }
+      Section { visible: !!d.radio; text: shell.scanning ? "Scanning for Wi-Fi networks" : "Wi-Fi networks" }
       Repeater {
         model: d.radio ? nets : []
         ColumnLayout {
@@ -481,7 +478,7 @@ ShellRoot {
             icon: bars(net.modelData.signal)
             text: net.modelData.ssid
             active: net.modelData.active
-            detail: shell.busy === net.modelData.ssid ? (shell.failure || (net.modelData.active ? "Disconnecting…" : "Connecting…"))
+            detail: shell.busy === net.modelData.ssid ? (shell.failure || (net.modelData.active ? "Disconnecting" : "Connecting"))
               : net.modelData.active ? "Connected" : (net.modelData.known ? "Saved" : "")
             onClicked: {
               var n = net.modelData
@@ -523,7 +520,7 @@ ShellRoot {
             Label {
               x: 10; anchors.verticalCenter: parent.verticalCenter
               visible: pass.text === ""
-              text: shell.failure && shell.busy === net.modelData.ssid ? "Wrong password? Try again" : "Password, then Enter"
+              text: shell.failure && shell.busy === net.modelData.ssid ? "Wrong password" : "Password"
               color: shell.faint
             }
           }
@@ -567,7 +564,7 @@ ShellRoot {
       Hero {
         icon: !d.powered ? "\udb80\udcb2" : bt.connected.length ? "\udb80\udcb1" : "\udb80\udcaf"
         title: "Bluetooth"
-        meta: !shell.loaded ? "Loading…" : !d.adapter ? "No adapter"
+        meta: !shell.loaded ? "Loading" : !d.adapter ? "No adapter"
           : !d.powered ? "Off"
           : bt.connected.length ? bt.connected.length + " connected" : "On"
         Switch { visible: shell.loaded && !!d.adapter; checked: !!d.powered; onToggled: shell.run(["power"]) }
@@ -578,7 +575,7 @@ ShellRoot {
         icon: bt.icon(modelData)
         text: modelData.name
         active: modelData.connected
-        detail: shell.busy === modelData.mac ? (shell.failure || (modelData.connected ? "Disconnecting…" : modelData.paired ? "Connecting…" : "Pairing…"))
+        detail: shell.busy === modelData.mac ? (shell.failure || (modelData.connected ? "Disconnecting" : modelData.paired ? "Connecting" : "Pairing"))
           : modelData.battery !== null ? modelData.battery + "%"
           : (modelData.connected || modelData.paired || !modelData.named) ? "" : modelData.mac
         onClicked: bt.act(modelData)
@@ -607,7 +604,7 @@ ShellRoot {
         visible: shell.loaded && (!d.powered || shell.scanning || devs.length === 0)
         text: !d.adapter ? "No Bluetooth adapter"
           : !d.powered ? "Turn Bluetooth on to scan for devices"
-          : shell.scanning ? "Scanning for devices…" : "No devices found"
+          : shell.scanning ? "Scanning for devices" : "No devices found"
       }
       Item { implicitHeight: 12 }
     }
@@ -670,17 +667,15 @@ ShellRoot {
       }
 
       function pct(v) { return Math.round(v * 100) + "%" }
-      function level(v, muted) { // Omarchy's outputVolumeName
+      function level(v, muted) { // "Muted" or the percent
         if (muted) return "Muted"
-        var p = Math.round(v * 100)
-        return p === 0 ? "Silenced" : p >= 100 ? "Concert hall" : p >= 85 ? "Party mode" : p >= 70 ? "Cranked up"
-          : p >= 50 ? "Steady groove" : p >= 30 ? "Easy listening" : p >= 15 ? "Murmur" : "Whisper"
+        return pct(v)
       }
 
       Hero {
         icon: out ? out.icon : "\udb81\udf5f"
         title: "Audio"
-        meta: !shell.loaded ? "Loading…" : out ? level(outLevel.live, out.muted).toUpperCase() : "No output"
+        meta: !shell.loaded ? "Loading" : out ? level(outLevel.live, out.muted) : "No output"
         Switch { visible: shell.loaded && (!!out || !!inp); checked: vp.audible; onToggled: shell.run(["mute-all"]) }
       }
 
@@ -691,7 +686,7 @@ ShellRoot {
         Layout.fillWidth: true
         Layout.rightMargin: shell.pad
         Section { text: "Output" }
-        Label { text: vp.pct(outLevel.live); color: shell.dim; font.pixelSize: 10; font.bold: true; Layout.topMargin: 12 }
+        Label { text: vp.pct(outLevel.live); color: shell.dim; font.pixelSize: 11; Layout.topMargin: 12 }
       }
       Level {
         id: outLevel
@@ -724,7 +719,7 @@ ShellRoot {
         Layout.fillWidth: true
         Layout.rightMargin: shell.pad
         Section { text: "Input" }
-        Label { text: vp.pct(inLevel.live); color: shell.dim; font.pixelSize: 10; font.bold: true; Layout.topMargin: 12 }
+        Label { text: vp.pct(inLevel.live); color: shell.dim; font.pixelSize: 11; Layout.topMargin: 12 }
       }
       Level {
         id: inLevel

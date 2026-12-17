@@ -26,9 +26,10 @@ Item {
   property real live: value
   property string key: ""      // stable id, e.g. "stream:709"
   property string focusKey: "" // the key that had focus, kept by the popup
-  property color line: "#333333"
+  property color line: Qt.rgba(1, 1, 1, 0.08)
   property color fg: "#e0e0e0"
   property color dim: "#888888"
+  property color strong: "#ffffff" // focused
   // Held, a key pressed in the last 400 ms, or a write still due.
   readonly property bool adjusting: drag.pressed || hold.running || throttle.running
   property real sent: -1 // the last value moved() gave out
@@ -68,7 +69,7 @@ Item {
     anchors.verticalCenter: parent.verticalCenter
     width: parent.width; height: 4
     color: lv.line
-    Rectangle { width: parent.width * Math.min(1, lv.live / lv.maximum); height: parent.height; color: lv.activeFocus ? "#ffffff" : lv.fg }
+    Rectangle { width: parent.width * Math.min(1, lv.live / lv.maximum); height: parent.height; color: lv.activeFocus ? lv.strong : lv.fg }
     Rectangle { // 100% mark on a slider that goes past it
       visible: lv.maximum > 1
       x: parent.width / lv.maximum - 1; y: -3; width: 1; height: 10
@@ -79,7 +80,7 @@ Item {
     width: 12; height: 12
     anchors.verticalCenter: parent.verticalCenter
     x: (parent.width - width) * Math.min(1, lv.live / lv.maximum)
-    color: lv.activeFocus ? "#ffffff" : lv.fg
+    color: lv.activeFocus ? lv.strong : lv.fg
   }
   MouseArea {
     id: drag

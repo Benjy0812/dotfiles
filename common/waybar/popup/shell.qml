@@ -24,11 +24,14 @@ ShellRoot {
   readonly property color bg: Qt.rgba(0, 0, 0, Number(Quickshell.env("WAYBAR_POPUP_ALPHA") || "1"))
   readonly property color fg: "#e0e0e0"
   readonly property color dim: "#888888"
-  readonly property color faint: "#555555"
-  readonly property color line: "#333333"
+  readonly property color faint: "#767676" // 4.5:1 on black
+  readonly property color strong: "#ffffff"
+  readonly property color onFg: "#000000"
+  readonly property color line: Qt.rgba(1, 1, 1, 0.08)
   readonly property color hover: Qt.rgba(1, 1, 1, 0.08)
   readonly property color selected: Qt.rgba(1, 1, 1, 0.12) // the menus' selection (fuzzel ffffff1f)
   readonly property string font: "JetBrainsMono Nerd Font"
+  readonly property int pad: 16 // popup side margin; vertical rhythm is 4, 8, 12, 16
 
   property var data: ({})
   property bool loaded: false
@@ -160,9 +163,9 @@ ShellRoot {
   // Omarchy's PanelSectionHeader: small bold grey caps.
   component Section: Label {
     Layout.fillWidth: true
-    Layout.leftMargin: 18
-    Layout.topMargin: 14
-    Layout.bottomMargin: 6
+    Layout.leftMargin: shell.pad
+    Layout.topMargin: 12
+    Layout.bottomMargin: 8
     color: shell.dim
     font.pixelSize: 10
     font.bold: true
@@ -173,7 +176,7 @@ ShellRoot {
     Layout.fillWidth: true
     Layout.topMargin: 4
     implicitHeight: 1
-    color: Qt.rgba(1, 1, 1, 0.12)
+    color: shell.line
   }
 
   // Omarchy's ToggleSwitch, square like the bar.
@@ -190,7 +193,7 @@ ShellRoot {
       width: 14; height: 14
       y: 3
       x: sw.checked ? sw.width - width - 3 : 3
-      color: sw.checked ? "#000000" : shell.dim
+      color: sw.checked ? shell.onFg : shell.dim
       Behavior on x { NumberAnimation { duration: 120 } }
     }
     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: sw.toggled() }
@@ -205,14 +208,14 @@ ShellRoot {
     property string meta
     default property alias trailing: right.data
     Layout.fillWidth: true
-    Layout.margins: 18
-    spacing: 14
+    Layout.margins: shell.pad
+    spacing: 12
     Label { visible: !parent.mark; text: parent.icon; font.pixelSize: 26 }
     TailscaleMark { visible: parent.mark; on: parent.markOn; size: 24 }
     ColumnLayout {
       Layout.fillWidth: true
       spacing: 2
-      Label { Layout.fillWidth: true; text: parent.parent.title; font.pixelSize: 15; font.bold: true; color: "#ffffff" }
+      Label { Layout.fillWidth: true; text: parent.parent.title; font.pixelSize: 15; font.bold: true; color: shell.strong }
       Label { Layout.fillWidth: true; text: parent.parent.meta; color: shell.dim; font.pixelSize: 11 }
     }
     RowLayout { id: right; spacing: 8 }
@@ -244,11 +247,12 @@ ShellRoot {
   // A volume slider (VolumeSlider.qml) in the popup's layout and colours.
   component Level: VolumeSlider {
     Layout.fillWidth: true
-    Layout.leftMargin: 18
-    Layout.rightMargin: 18
+    Layout.leftMargin: shell.pad
+    Layout.rightMargin: shell.pad
     line: shell.line
     fg: shell.fg
     dim: shell.dim
+    strong: shell.strong
     focusKey: shell.focusKey
     onFocused: function(k) { shell.focusKey = k }
     onAdjustingChanged: shell.adjusting = adjusting
@@ -268,7 +272,7 @@ ShellRoot {
     Layout.fillWidth: true
     Layout.leftMargin: 8
     Layout.rightMargin: 8
-    implicitHeight: 30
+    implicitHeight: 32
     color: selected ? shell.selected : mouse.containsMouse ? shell.hover : "transparent"
     MouseArea { id: mouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: row.clicked() }
     RowLayout {
@@ -280,7 +284,7 @@ ShellRoot {
       Label {
         Layout.fillWidth: true
         text: row.text
-        color: row.active ? "#ffffff" : (row.dimmed ? shell.faint : shell.fg)
+        color: row.active ? shell.strong : (row.dimmed ? shell.faint : shell.fg)
         font.bold: row.active
       }
       Label { text: row.detail; color: shell.dim; font.pixelSize: 11 }
@@ -293,7 +297,7 @@ ShellRoot {
     id: g
     property string tip
     signal clicked()
-    color: gm.containsMouse ? "#ffffff" : shell.dim
+    color: gm.containsMouse ? shell.strong : shell.dim
     leftPadding: 5; rightPadding: 5
     MouseArea { id: gm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: g.clicked() }
   }
@@ -301,10 +305,10 @@ ShellRoot {
   component Search: Rectangle {
     property alias placeholder: ph.text
     Layout.fillWidth: true
-    Layout.leftMargin: 18
-    Layout.rightMargin: 18
-    Layout.bottomMargin: 6
-    implicitHeight: 28
+    Layout.leftMargin: shell.pad
+    Layout.rightMargin: shell.pad
+    Layout.bottomMargin: 8
+    implicitHeight: 32
     color: "transparent"
     border.color: input.activeFocus ? shell.dim : shell.line
     border.width: 1
@@ -313,7 +317,7 @@ ShellRoot {
       id: input
       x: 30; width: parent.width - 40
       anchors.verticalCenter: parent.verticalCenter
-      color: "#ffffff"; font.family: shell.font; font.pixelSize: 12
+      color: shell.strong; font.family: shell.font; font.pixelSize: 12
       text: shell.query
       onTextChanged: shell.query = text
       Keys.onEscapePressed: Qt.quit()
@@ -323,8 +327,8 @@ ShellRoot {
 
   component Note: Label {
     Layout.fillWidth: true
-    Layout.leftMargin: 18
-    Layout.rightMargin: 18
+    Layout.leftMargin: shell.pad
+    Layout.rightMargin: shell.pad
     Layout.bottomMargin: 8
     color: shell.dim
     wrapMode: Text.WordWrap
@@ -418,7 +422,7 @@ ShellRoot {
         }
       }
       Note { visible: on && shell.loaded && (d.peers || []).length === 0; text: "No machines" }
-      Item { implicitHeight: 10 }
+      Item { implicitHeight: 12 }
     }
   }
 
@@ -449,8 +453,8 @@ ShellRoot {
       GridLayout {
         visible: !!link.ip
         Layout.fillWidth: true
-        Layout.leftMargin: 18
-        Layout.rightMargin: 18
+        Layout.leftMargin: shell.pad
+        Layout.rightMargin: shell.pad
         Layout.bottomMargin: 8
         columns: 2
         columnSpacing: 16
@@ -497,11 +501,11 @@ ShellRoot {
           Rectangle {
             visible: net.asking
             Layout.fillWidth: true
-            Layout.leftMargin: 18
-            Layout.rightMargin: 18
-            Layout.topMargin: 2
-            Layout.bottomMargin: 6
-            implicitHeight: 28
+            Layout.leftMargin: shell.pad
+            Layout.rightMargin: shell.pad
+            Layout.topMargin: 4
+            Layout.bottomMargin: 8
+            implicitHeight: 32
             color: "transparent"
             border.color: shell.dim
             border.width: 1
@@ -509,7 +513,7 @@ ShellRoot {
               id: pass
               x: 10; width: parent.width - 20
               anchors.verticalCenter: parent.verticalCenter
-              color: "#ffffff"; font.family: shell.font; font.pixelSize: 12
+              color: shell.strong; font.family: shell.font; font.pixelSize: 12
               echoMode: TextInput.Password
               focus: net.asking
               onVisibleChanged: if (visible) forceActiveFocus()
@@ -526,7 +530,7 @@ ShellRoot {
         }
       }
       Note { visible: !!d.radio && shell.loaded && nets.length === 0 && !shell.scanning; text: "No networks in range" }
-      Item { implicitHeight: 10 }
+      Item { implicitHeight: 12 }
     }
   }
 
@@ -599,13 +603,13 @@ ShellRoot {
 
       Separator { visible: shell.loaded && (!d.powered || shell.scanning || devs.length === 0) }
       Note {
-        Layout.topMargin: 10
+        Layout.topMargin: 12
         visible: shell.loaded && (!d.powered || shell.scanning || devs.length === 0)
         text: !d.adapter ? "No Bluetooth adapter"
           : !d.powered ? "Turn Bluetooth on to scan for devices"
           : shell.scanning ? "Scanning for devices…" : "No devices found"
       }
-      Item { implicitHeight: 10 }
+      Item { implicitHeight: 12 }
     }
   }
 
@@ -617,7 +621,7 @@ ShellRoot {
       spacing: 0
       readonly property var d: shell.data
 
-      Section { text: "Workspace groups" + (d.monitor ? " · " + d.monitor : "") }
+      Section { Layout.topMargin: 16; text: "Workspace groups" + (d.monitor ? " · " + d.monitor : "") }
       Repeater {
         model: d.groups || []
         Row {
@@ -634,7 +638,7 @@ ShellRoot {
           }
         }
       }
-      Item { implicitHeight: 10 }
+      Item { implicitHeight: 12 }
     }
   }
 
@@ -685,9 +689,9 @@ ShellRoot {
       RowLayout {
         visible: !!out
         Layout.fillWidth: true
-        Layout.rightMargin: 18
+        Layout.rightMargin: shell.pad
         Section { text: "Output" }
-        Label { text: vp.pct(outLevel.live); color: shell.dim; font.pixelSize: 10; font.bold: true; Layout.topMargin: 8 }
+        Label { text: vp.pct(outLevel.live); color: shell.dim; font.pixelSize: 10; font.bold: true; Layout.topMargin: 12 }
       }
       Level {
         id: outLevel
@@ -698,7 +702,7 @@ ShellRoot {
         onMoved: function(v) { shell.set(["volume", "sink", out.name, Math.round(v * 100)]) }
         onRightClicked: shell.run(["mute", "sink", out.name])
       }
-      Item { implicitHeight: 6 }
+      Item { implicitHeight: 8 }
       Repeater {
         model: vp.sinkKeys
         Row {
@@ -718,9 +722,9 @@ ShellRoot {
       RowLayout {
         visible: !!inp
         Layout.fillWidth: true
-        Layout.rightMargin: 18
+        Layout.rightMargin: shell.pad
         Section { text: "Input" }
-        Label { text: vp.pct(inLevel.live); color: shell.dim; font.pixelSize: 10; font.bold: true; Layout.topMargin: 8 }
+        Label { text: vp.pct(inLevel.live); color: shell.dim; font.pixelSize: 10; font.bold: true; Layout.topMargin: 12 }
       }
       Level {
         id: inLevel
@@ -731,7 +735,7 @@ ShellRoot {
         onMoved: function(v) { shell.set(["volume", "source", inp.name, Math.round(v * 100)]) }
         onRightClicked: shell.run(["mute", "source", inp.name])
       }
-      Item { implicitHeight: 6 }
+      Item { implicitHeight: 8 }
       Repeater {
         model: vp.sourceKeys
         Row {
@@ -776,7 +780,7 @@ ShellRoot {
           }
         }
       }
-      Item { implicitHeight: 10 }
+      Item { implicitHeight: 12 }
     }
   }
 }

@@ -26,7 +26,7 @@ ShellRoot {
   readonly property color dim: "#888888"
   readonly property color faint: "#767676" // 4.5:1 on black
   readonly property color strong: "#ffffff"
-  readonly property color onFg: "#000000"
+  readonly property color inverse: "#000000"
   readonly property color line: Qt.rgba(1, 1, 1, 0.08)
   readonly property color hover: Qt.rgba(1, 1, 1, 0.08)
   readonly property color selected: Qt.rgba(1, 1, 1, 0.12) // the menus' selection (fuzzel ffffff1f)
@@ -191,7 +191,7 @@ ShellRoot {
       width: 14; height: 14
       y: 3
       x: sw.checked ? sw.width - width - 3 : 3
-      color: sw.checked ? shell.onFg : shell.dim
+      color: sw.checked ? shell.inverse : shell.dim
       Behavior on x { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
     }
     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: sw.toggled() }

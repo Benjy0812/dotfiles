@@ -28,7 +28,7 @@
   ],
   "modules-center": ["clock"],
   "modules-right": [
-    "tray",
+    "group/tray",
     "custom/volume",
     "image#tailscale",
     "bluetooth",
@@ -134,6 +134,20 @@
     "tooltip-format": "{:%d %B W%V %Y}",
   },
 
+  // The tray hides behind a chevron and slides out while the cursor is on it,
+  // as in Omarchy's bar.
+  "group/tray": {
+    "orientation": "inherit",
+    "drawer": {
+      "transition-duration": 200,
+      "transition-left-to-right": true,
+    },
+    "modules": ["custom/tray-expand", "tray"],
+  },
+  "custom/tray-expand": {
+    "format": "\uf053",
+    "tooltip": false,
+  },
   "tray": {
     "spacing": 8,
   },

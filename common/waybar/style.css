@@ -35,6 +35,12 @@ tooltip {
   color: #767676;
 }
 
+/* The tray's chevron (group/tray); the tray slides out beside it on hover. */
+#custom-tray-expand {
+  padding: 0 8px;
+  color: #888888;
+}
+
 /* Workspaces: the group label, then the current group's numbers (custom/ws1-10). */
 #custom-workspaces {
   padding: 0 8px;

@@ -10,11 +10,13 @@
 # Without Quickshell the menu is fuzzel; with it, the popup (menu.sh --popup).
 # Actions report through notify-send and refresh the bar (signal 8 in config.jsonc).
 set -uo pipefail
+# shellcheck source-path=SCRIPTDIR source=wm.sh
+. "$(dirname -- "$(readlink -f -- "$0")")/wm.sh"
 
 offline='{"text":"󰖂","tooltip":"Tailscale offline","class":"offline"}'
 
 notify() { notify-send -a Tailscale "Tailscale" "$1"; }
-refresh() { pkill -x -RTMIN+8 waybar 2>/dev/null; }
+refresh() { pkill -x -RTMIN+8 "$waybar_proc" 2>/dev/null; }
 menu() { "$(dirname -- "$0")/menu.sh" --id tailscale --header "$1" --index; }
 
 status_json() { tailscale status --json 2>/dev/null; }

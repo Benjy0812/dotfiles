@@ -20,7 +20,9 @@
 - **Omarchy plugins** (`profiles/omarchy/omarchy/plugins/<id>/`): `manifest.json`,
   a README, a `test_*.lua` or `test_*.js` if there is logic, and Hyprland-side
   Lua loaded by one `dofile` line at the end of `hypr/custom.lua`.
-- **The bar is Waybar** (`common/waybar/`, started from `hypr/custom.lua`).
+- **The bar is Waybar** (`common/waybar/`) on Omarchy (started from
+  `hypr/custom.lua`) and NixOS (`mango/scripts/autostart.sh`). Only its
+  `scripts/wm.sh` may call `hyprctl` or `mmsg` to read state.
   On Omarchy `setup` hides Omarchy's own bar (`omarchy bar reset` +
   `omarchy toggle bar on`).
 - **Per-host Hyprland:** monitors and HDR go in `profiles/omarchy/hypr/hosts/<hostname>.lua`.

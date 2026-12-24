@@ -1,6 +1,6 @@
 # Waybar
 
-A standalone top bar for Hyprland: workspaces, clock, system tray, Tailscale,
+A standalone top bar for Hyprland and MangoWM: workspaces, clock, system tray, Tailscale,
 Bluetooth and Wi-Fi. It needs no desktop shell; Omarchy is optional. It hides
 itself and shows only while Super is held, while the cursor rests on the top
 screen edge, and while the cursor is on it, so nothing stays lit on an OLED
@@ -9,6 +9,7 @@ screen.
 ## Dependencies
 
 - `waybar`
+- `hyprctl` (Hyprland) or `mmsg` (MangoWM), which come with the compositor
 - `fuzzel` (Wi-Fi, Bluetooth and Tailscale menus)
 - `socat`, `jq` (workspace events, JSON)
 - `networkmanager` (`nmcli`)
@@ -25,6 +26,7 @@ screen.
 | `config.jsonc`          | Modules and layout                                           |
 | `style.css`             | Background toggle (black or blur), dimmed offline modules    |
 | `hypr.lua`              | Hyprland side: Super peek binds, blur rule and autostart     |
+| `scripts/wm.sh`         | The compositor: `hyprctl`, or `mmsg` in the same shape       |
 | `scripts/peek.sh`       | `show` / `hide` on Super; `watch` for hover and top edge     |
 | `scripts/workspaces.sh` | Group label and workspace numbers; groups popup              |
 | `scripts/tailscale.sh`  | Tailscale status and bar icon; `menu` and `toggle` on click  |
@@ -48,6 +50,18 @@ dofile(os.getenv("HOME") .. "/.config/waybar/hypr.lua")
 It starts Waybar if it isn't running (safe on every `hyprctl reload`), binds
 Super press and release to `peek.sh`, and starts `peek.sh watch` (each reload
 replaces the previous one).
+
+## On MangoWM
+
+`profiles/nixos/mango/` starts it (`scripts/autostart.sh`) and binds Super
+(`conf.d/bind.conf`). `scripts/wm.sh` turns `mmsg` answers into `hyprctl`'s JSON,
+so the other scripts work on both. What differs:
+
+- The numbers are the monitor's tags 1-9; there are no groups, so no `G1` label.
+- MangoWM reports the release of Super only when nothing else was pressed or
+  clicked meanwhile. After `Super+F`, say, the bar hides itself within 3 s.
+- A click outside a popup closes it but does not reach the window below: a clear
+  window catches it. A fuzzel menu closes on Esc or its own module.
 
 ## Auto-hide
 

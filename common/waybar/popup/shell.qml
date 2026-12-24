@@ -6,7 +6,7 @@
 //   qs -p ~/.config/waybar/popup   with WAYBAR_POPUP=tailscale|wifi|bluetooth|volume|workspaces and
 //   WAYBAR_POPUP_OUTPUT / _X / _Y (placement), _SCRIPTS (scripts dir), _ALPHA.
 // Data and actions go through scripts/tailscale.sh, wifi.sh, bluetooth.sh, volume.sh and workspaces.sh
-// (`panel` prints JSON). Esc or a click outside (menu.sh --click) closes it.
+// (`panel` prints JSON). Esc or a click outside (menu.sh --click, or _CATCH) closes it.
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -103,6 +103,24 @@ ShellRoot {
   }
   Timer { id: refresh; interval: 30; onTriggered: if (!dataProc.running) dataProc.running = true }
   Timer { interval: 5000; repeat: true; running: true; onTriggered: if (!dataProc.running && !actionProc.running) dataProc.running = true }
+
+  // MangoWM can't report a click outside the popup, so _CATCH (the bar's height)
+  // puts a clear window over every screen, below the bar and the popup, that
+  // closes it. The bar stays clickable: its modules close the popup themselves.
+  Variants {
+    model: Quickshell.env("WAYBAR_POPUP_CATCH") ? Quickshell.screens : []
+    PanelWindow {
+      required property var modelData
+      screen: modelData
+      anchors { top: true; bottom: true; left: true; right: true }
+      margins { top: Number(Quickshell.env("WAYBAR_POPUP_CATCH")) }
+      exclusionMode: ExclusionMode.Ignore
+      WlrLayershell.layer: WlrLayer.Top
+      WlrLayershell.namespace: "waybar-catch"
+      color: "transparent"
+      MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onPressed: Qt.quit() }
+    }
+  }
 
   PanelWindow {
     id: win

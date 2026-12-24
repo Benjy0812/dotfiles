@@ -26,7 +26,7 @@ fixes/                 documented local patches for upstream bugs
 | ------------------- | ----------------------------------------------------------------------- | ----------------------------------------- |
 | `common/`           | Terminals (alacritty, kitty, foot, ghostty), fish, nvim, yazi, zed, git | [README](../common/README.md)             |
 | `profiles/omarchy/` | Omarchy (Hyprland): `hypr/custom.lua`, per-host monitors, shell plugins | [README](../profiles/omarchy/README.md)   |
-| `profiles/nixos/`   | NixOS: MangoWM + Noctalia, and `nix/` (system, home-manager)            | [README](../profiles/nixos/nix/README.md) |
+| `profiles/nixos/`   | NixOS: MangoWM, Waybar + Noctalia, and `nix/` (system, home-manager)    | [README](../profiles/nixos/nix/README.md) |
 | `profiles/macos/`   | macOS: fish, and the few `common/` files in its `common.txt`            | [README](../profiles/macos/README.md)     |
 | `fixes/`            | Patches applied outside package management, each with revert and verify | [README](../fixes/README.md)              |
 

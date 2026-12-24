@@ -10,7 +10,8 @@
 #   menu.sh --claim ID   a module script starts: close the open menu; fails when
 #           that was ID's own menu, so a second click on a module only closes it.
 #   menu.sh --click      any click (hypr.lua bind): close the open menu when the
-#           click is outside it. On the bar, only when no module claimed it.
+#           click is outside it. MangoWM has no such bind: there the popup itself
+#           catches the click, and a fuzzel menu closes on Esc or its module. On the bar, only when no module claimed it.
 # The menu is centred on the cursor at click time, below the bar, on that
 # monitor and kept on screen. While it is open the bar stays shown (peek.sh
 # reads the pid in $XDG_RUNTIME_DIR/waybar-peek.menu).
@@ -19,6 +20,8 @@
 # run instead of fuzzel).
 set -uo pipefail
 dir=$(dirname -- "$(readlink -f -- "$0")")
+# shellcheck source-path=SCRIPTDIR source=wm.sh
+. "$dir/wm.sh"
 state=${XDG_RUNTIME_DIR:-/tmp}/waybar-peek
 open=$state.menu        # "pid id" of the open menu
 claim=$state.menu.claim # time of the latest --claim
@@ -31,7 +34,7 @@ now() {
 hypr() { # cursorpos|monitors|layers, or its test hook
   local hook=WAYBAR_MENU_${1^^}
   [[ $1 == cursorpos ]] && hook=WAYBAR_MENU_CURSOR
-  if [[ -n ${!hook:-} ]]; then echo "${!hook}"; else hyprctl -j "$1" 2>/dev/null; fi
+  if [[ -n ${!hook:-} ]]; then echo "${!hook}"; else wm "$1" 2>/dev/null; fi
 }
 current() { # "pid id" of the open menu, if one is open
   local pid id
@@ -82,7 +85,7 @@ case ${1:-} in
     trap '[[ $(cut -d" " -f1 "$open" 2>/dev/null) == $$ ]] && rm -f "$open"' EXIT
     # In braces, so bash's "Terminated" when a click closes it goes nowhere too.
     { WAYBAR_POPUP=$2 WAYBAR_POPUP_OUTPUT=${output:-} WAYBAR_POPUP_X=${x:-4} WAYBAR_POPUP_Y=$((bar + 4)) \
-      WAYBAR_POPUP_SCRIPTS=$dir WAYBAR_POPUP_ALPHA=$alpha \
+      WAYBAR_POPUP_CATCH=$(is_mango && echo "$bar") WAYBAR_POPUP_SCRIPTS=$dir WAYBAR_POPUP_ALPHA=$alpha \
       ${WAYBAR_MENU_QS:-qs} -p "$dir/../popup" >/dev/null 2>&1; } 2>/dev/null
     exit 0
     ;;
@@ -128,7 +131,7 @@ alpha=ff
 # clearly behind the larger menus; layer rules can't make the blur itself
 # stronger (its size is Hyprland's global decoration:blur).
 grep -qE '^\s*background: rgba' "$dir/../style.css" 2>/dev/null && alpha=66
-radius=$(hyprctl -j getoption decoration:rounding 2>/dev/null | jq -r '.int // 0' 2>/dev/null)
+radius=$(wm getoption decoration:rounding 2>/dev/null | jq -r '.int // 0' 2>/dev/null)
 
 # Width: the longest entry or header, within reason. JetBrains Mono is 0.6 em
 # wide, so 7.2 px a character at 12 px. Placement: the monitor under the cursor

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Show or hide Waybar: peek.sh show|hide|watch|tick|zone.
-#   show/hide  Super press/release (hypr.lua).
-#   watch      runs for the session (hypr.lua starts it; a new one replaces the
+#   show/hide  Super press/release (hypr.lua; MangoWM: mango/conf.d/bind.conf).
+#   watch      runs for the session (hypr.lua or mango's autostart.sh starts it; a new one replaces the
 #              old): a tick every WAYBAR_PEEK_TICK seconds.
 #   tick       one look at the cursor: a bar it hovers stays shown until it
 #              leaves, and resting on the top screen edge shows the bar.
@@ -25,10 +25,14 @@
 # edge, bar or out), WAYBAR_PEEK_DRAG (command; on or off is appended),
 # WAYBAR_PEEK_MAX, WAYBAR_PEEK_TICK.
 set -uo pipefail
+# shellcheck source-path=SCRIPTDIR source=wm.sh
+. "$(dirname -- "$(readlink -f -- "$0")")/wm.sh"
 state=${XDG_RUNTIME_DIR:-/tmp}/waybar-peek
-signal=${WAYBAR_PEEK_SIGNAL:-pkill -x waybar --signal}
+signal=${WAYBAR_PEEK_SIGNAL:-"pkill -x '$waybar_proc' --signal"}
+window="hyprctl -j activewindow"
+if is_mango; then window="'$(dirname -- "$(readlink -f -- "$0")")/wm.sh' activewindow"; fi
 # A tag set by a window rule ends in *.
-fullscreen=${WAYBAR_PEEK_FULLSCREEN:-"${WAYBAR_PEEK_WINDOW:-hyprctl -j activewindow} | jq -e '.fullscreen > 0 or any(.tags[]?; rtrimstr(\"*\") == \"game\")'"}
+fullscreen=${WAYBAR_PEEK_FULLSCREEN:-"${WAYBAR_PEEK_WINDOW:-$window} | jq -e '.fullscreen > 0 or any(.tags[]?; rtrimstr(\"*\") == \"game\")'"}
 max=${WAYBAR_PEEK_MAX:-5}
 height=26 # "height" in config.jsonc
 monitors=""
@@ -37,15 +41,15 @@ current() { cat "$state" 2>/dev/null; }
 menu_open() { local pid _; read -r pid _ 2>/dev/null <"$state.menu" && kill -0 "$pid" 2>/dev/null; }
 
 # Where the cursor is on its monitor: edge (top 2 px), bar (the rest of the
-# bar's height) or out. Fails when Hyprland doesn't answer.
+# bar's height) or out. Fails when the compositor doesn't answer.
 zone() {
   if [[ -n ${WAYBAR_PEEK_ZONE:-} ]]; then
     sh -c "$WAYBAR_PEEK_ZONE"
     return
   fi
   local pos
-  [[ -n $monitors ]] || monitors=$(hyprctl -j monitors) || return 1
-  pos=$(hyprctl -j cursorpos) || return 1
+  [[ -n $monitors ]] || monitors=$(wm monitors) || return 1
+  pos=$(wm cursorpos) || return 1
   jq -nr --argjson c "$pos" --argjson m "$monitors" --argjson h "$height" '
     [$m[] | .scale as $s
       | (if .transform % 2 == 1 then [.height, .width] else [.width, .height] end | map(. / $s)) as [$w, $mh]
@@ -61,6 +65,7 @@ hide() {
 
 # drag on|off: Hyprland's Super + left click window drag; only on a change.
 drag() {
+  is_mango && return # it drags windows with Alt, so Super + click reaches the bar
   [[ $(cat "$state.drag" 2>/dev/null) == "$1" ]] && return
   echo "$1" >"$state.drag"
   if [[ -n ${WAYBAR_PEEK_DRAG:-} ]]; then
@@ -123,7 +128,7 @@ case ${1:-} in
     n=0
     while sleep "${WAYBAR_PEEK_TICK:-0.2}"; do
       ((n++ % 40 == 0)) && monitors="" # pick up monitor changes every few seconds
-      tick || exit 0                    # Hyprland is gone
+      tick || exit 0                    # the compositor is gone
     done
     ;;
   *)

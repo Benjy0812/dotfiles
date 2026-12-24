@@ -13,7 +13,7 @@ trap 'rm -rf "$T"' EXIT
 # Plugin tests run with the real HOME: version-manager shims (mise) refuse to work under a temp one.
 REAL_HOME=$HOME REAL_STATE=${XDG_STATE_HOME:-$HOME/.local/state}
 export HOME=$T/home XDG_STATE_HOME=$T/state DOTFILES_PROFILE=p
-unset XDG_CONFIG_HOME
+unset XDG_CONFIG_HOME MANGO_INSTANCE_SIGNATURE
 C=$HOME/.config R=$T/repo/profiles/p K=$T/repo/common D=$T/repo/dotfiles.bash
 fails=0
 
@@ -201,13 +201,70 @@ if command -v fish >/dev/null; then
 else
   echo "  skip  fish syntax (fish not installed)"
 fi
+# Waybar on MangoWM: wm.sh turns mmsg's JSON into hyprctl's. The stub answers as
+# MangoWM 0.18.2 does: a 1.5-scaled laptop (sizes are logical) and a monitor above it.
+WB=$REPO/common/waybar/scripts
+mkdir -p "$T/mango"
+cat >"$T/mango/mmsg" <<'SH'
+#!/bin/sh
+case "$*" in
+  "get cursorpos") echo '{"x":100.5,"y":1090.25,"monitor":"eDP-1"}' ;;
+  "get all-monitors") echo '{"monitors":[{"name":"eDP-1","active":true,"x":0,"y":1080,"width":1920,"height":1200,"scale":1.5,"active_tags":[2]},{"name":"DP-2","active":false,"x":0,"y":0,"width":1920,"height":1080,"scale":1,"active_tags":[1,3]}]}' ;;
+  "get all-tags") echo '{"all_tags":[{"monitor":"eDP-1","tags":[{"index":1,"is_active":false,"client_count":2},{"index":2,"is_active":true,"client_count":0}]},{"monitor":"DP-2","tags":[{"index":5,"is_active":false,"client_count":1}]}]}' ;;
+  "get focusing-client") cat "$MANGO_CLIENT" ;;
+  dispatch*) echo "$*" >>"$MANGO_LOG"; echo '{"success":true}' ;;
+  *) echo "unexpected: $*" >>"$MANGO_LOG"; exit 1 ;;
+esac
+SH
+chmod +x "$T/mango/mmsg"
+mango() { env MANGO_INSTANCE_SIGNATURE=x MANGO_LOG="$T/mango/log" MANGO_CLIENT="$T/mango/client" PATH="$T/mango:$PATH" "$@"; }
+if command -v jq >/dev/null; then
+  check "mango monitors: logical size, so scale 1, with the active tag" test \
+    "$(mango "$WB/wm.sh" monitors | jq -c '.[0] | [.name, .y, .width, .height, .scale, .transform, .focused, .activeWorkspace.id]')" == '["eDP-1",1080,1920,1200,1,0,true,2]'
+  check "mango peek zone finds the bar on the scaled monitor" test "$(mango "$WB/peek.sh" zone)" == bar
+  echo '{"appid":"firefox","is_fullscreen":true}' >"$T/mango/client"
+  check "mango fullscreen window counts as fullscreen" test "$(mango "$WB/wm.sh" activewindow)" == '{"fullscreen":2,"tags":[]}'
+  mkdir -p "$T/mango/run"
+  if ! $MAC; then # peek.sh show needs bash 5
+    # peek.sh's own fullscreen check: a show over a game must not signal the bar.
+    mango_shows() {
+      rm -f "$T/mango/sig"
+      mango env XDG_RUNTIME_DIR="$T/mango/run" WAYBAR_PEEK_SIGNAL="echo >>'$T/mango/sig'" WAYBAR_PEEK_MAX=0 "$WB/peek.sh" show
+      grep -q USR1 "$T/mango/sig" 2>/dev/null
+    }
+    mango_hides() { ! mango_shows; }
+    check "mango peek doesn't show over a fullscreen window" mango_hides
+    echo '{"appid":"steam_app_730","is_fullscreen":false}' >"$T/mango/client"
+    check "mango peek doesn't show over a borderless Steam game" mango_hides
+    echo '{"appid":"firefox","is_fullscreen":false}' >"$T/mango/client"
+    check "mango peek shows over a normal window" mango_shows
+    echo '{"error":"no focused client"}' >"$T/mango/client"
+    check "mango peek shows with no window" mango_shows
+  fi
+  slots() { mango env WAYBAR_OUTPUT_NAME="$1" "$WB/workspaces.sh" state | mango "$WB/workspaces.sh" render | jq -r 'if .class | type == "array" then "\(.text):\(.class[1])" else "label:\(.text)" end' | tr '\n' ' '; }
+  check "mango bar shows tags 1-9, no group label and no 10" test "$(slots eDP-1)" == \
+    "label: 1:occupied 2:active 3:empty 4:empty 5:empty 6:empty 7:empty 8:empty 9:empty :empty "
+  check "mango bar shows its own monitor's tags" test "$(slots DP-2)" == \
+    "label: 1:active 2:empty 3:empty 4:empty 5:occupied 6:empty 7:empty 8:empty 9:empty :empty "
+  rm -f "$T/mango/log"
+  mango env WAYBAR_OUTPUT_NAME=DP-2 "$WB/workspaces.sh" focus 4
+  check "mango clicking a tag views it on the bar's monitor" test "$(cat "$T/mango/log")" == "dispatch viewcrossmon,4,DP-2"
+  # Super + click only drags windows on Hyprland: nothing to switch off here.
+  rm -f "$T/mango/log"
+  echo hover >"$T/mango/run/waybar-peek"
+  mango env XDG_RUNTIME_DIR="$T/mango/run" WAYBAR_PEEK_SIGNAL=: WAYBAR_PEEK_DRAG="echo >>'$T/mango/log'" "$WB/peek.sh" tick
+  check "mango peek tick leaves window dragging alone" test ! -e "$T/mango/log"
+else
+  echo "  skip  Waybar on MangoWM (jq not installed)"
+fi
+check "bar signals also reach NixOS's wrapped Waybar" bash -c ". '$WB/wm.sh'; echo .waybar-wrapped | grep -qxE \"\$waybar_proc\" && echo waybar | grep -qxE \"\$waybar_proc\""
+
 if $MAC; then
   echo "  skip  Omarchy and Waybar tests (Linux only)"
   finish
 fi
 # Waybar scripts (common/waybar): peek.sh with a stub that logs signals, workspaces.sh render on fake hyprctl JSON.
 # config.jsonc maps USR1 to show and USR2 to hide, so the last signal is the bar's state.
-WB=$REPO/common/waybar/scripts
 export XDG_RUNTIME_DIR=$T/run WAYBAR_PEEK_SIGNAL="echo >>'$T/sig'" WAYBAR_PEEK_FULLSCREEN=false WAYBAR_PEEK_MAX=1 \
   WAYBAR_PEEK_ZONE="cat '$T/zone'" # the cursor: edge, bar or out
 echo out >"$T/zone"

@@ -62,3 +62,6 @@ jobs:
           sudo mkdir -p /etc/nixos
           echo '{ fileSystems."/" = { device = "/dev/sda1"; fsType = "ext4"; }; boot.loader.grub.device = "nodev"; }' | sudo tee /etc/nixos/hardware-configuration.nix >/dev/null
           nix eval --impure --json .#nixosConfigurations.benjy.config.home-manager.users.benjy.xdg.configFile --apply builtins.attrNames
+      # Fails on an unknown package or option; builds nothing.
+      - name: evaluate the whole system
+        run: nix eval --impure --raw .#nixosConfigurations.benjy.config.system.build.toplevel.drvPath

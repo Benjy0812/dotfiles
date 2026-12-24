@@ -102,6 +102,9 @@
 
   services.pulseaudio.enable = false;
 
+  # BLUETOOTH (the bar's popup uses bluetoothctl)
+  hardware.bluetooth.enable = true;
+
   # USER
   users.users.${username} = {
     isNormalUser = true;
@@ -133,6 +136,15 @@
     fish
     noctalia
     yazi
+
+    # The bar (common/waybar) and what its scripts call
+    waybar
+    quickshell # its popups
+    fuzzel # its menus without Quickshell
+    jq
+    socat
+    libnotify # notify-send
+    pulseaudio # only pactl; PipeWire is the sound server
 
     # Desktop basics: cursor (set in mango/conf.d/appearance.conf), clipboard,
     # brightness keys

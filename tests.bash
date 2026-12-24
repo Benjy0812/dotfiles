@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # All the repo's tests: dotfiles.bash black-box in a temp repo copy and a temp
 # HOME, every profile's dry-run link, and the plugins' own Lua and Node tests.
+# On macOS the Omarchy and Waybar tests are skipped: those only run on Linux.
 # Usage: ./tests.bash   (exit code 1 if any test fails)
 set -uo pipefail
-command -v stow >/dev/null || { echo "stow not installed: sudo pacman -S stow" >&2; exit 1; }
+command -v stow >/dev/null || { echo "stow not installed (pacman -S stow, brew install stow)" >&2; exit 1; }
 SRC="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/dotfiles.bash"
-T=$(mktemp -d)
+T=$(cd -- "$(mktemp -d)" && pwd -P) # macOS: /var is a link
+MAC=false
+if [[ $(uname -s) == Darwin ]]; then MAC=true; fi
 trap 'rm -rf "$T"' EXIT
 # Plugin tests run with the real HOME: version-manager shims (mise) refuse to work under a temp one.
 REAL_HOME=$HOME REAL_STATE=${XDG_STATE_HOME:-$HOME/.local/state}
@@ -18,6 +21,11 @@ check() { # name command..
   local name=$1
   shift
   if "$@" >/dev/null 2>&1; then echo "  ok    $name"; else echo "  FAIL  $name"; ((++fails)); fi
+}
+finish() {
+  if ((fails == 0)); then echo "all passed"; exit 0; fi
+  echo "$fails failed"
+  exit 1
 }
 links_to() { [[ -L $1 && $(readlink -f "$1") == "$(readlink -f "$2")" ]]; }
 
@@ -97,6 +105,47 @@ check "doctor reports a broken link into the repo" bash -c "'$D' doctor 2>&1 | g
 check "doctor fails when something is wrong" bash -c "! '$D' doctor"
 
 fresh
+# common.txt: the profile takes only the listed common/ files and folders.
+mkdir -p "$K/foot"
+echo f >"$K/foot/foot.ini"
+printf '# comment\ngit   # a folder\nkitty/theme.conf\n' >"$R/common.txt"
+"$D" link >/dev/null 2>&1
+check "common.txt links a listed folder" links_to "$C/git/config" "$K/git/config"
+check "common.txt links a listed file" links_to "$C/kitty/theme.conf" "$K/kitty/theme.conf"
+check "common.txt leaves out the rest, without empty folders" test ! -e "$C/foot"
+check "common.txt still lets the profile file win" links_to "$C/kitty/kitty.conf" "$R/kitty/kitty.conf"
+check "common.txt is not linked" test ! -e "$C/common.txt"
+check "doctor passes with common.txt" "$D" doctor
+echo kitty >"$R/common.txt"
+"$D" link >/dev/null 2>&1
+check "link drops a link that left common.txt" test ! -e "$C/git/config" -a ! -L "$C/git/config"
+check "link keeps the one still listed" links_to "$C/kitty/theme.conf" "$K/kitty/theme.conf"
+echo kity >"$R/common.txt"
+check "link refuses a common.txt entry that does not exist" bash -c "'$D' link 2>&1 | grep -q 'kity'"
+check "doctor fails on it too" bash -c "! '$D' doctor"
+
+fresh
+touch "$R/.DS_Store" "$K/git/.DS_Store"
+"$D" link >/dev/null
+check "Finder's .DS_Store is not linked" test ! -e "$C/.DS_Store" -a ! -e "$C/git/.DS_Store"
+check "doctor ignores .DS_Store" "$D" doctor
+
+fresh
+# macOS, faked with a uname stub; brew records what bootstrap asks for.
+mkdir -p "$T/macbin" "$T/repo/profiles/macos/fish"
+printf '#!/bin/sh\necho Darwin\n' >"$T/macbin/uname"
+printf '#!/bin/sh\necho "brew $*" >>"%s"\n' "$T/brew" >"$T/macbin/brew"
+chmod +x "$T/macbin/uname" "$T/macbin/brew"
+echo m >"$T/repo/profiles/macos/fish/config.fish"
+echo 'stow fish # shell' >"$T/repo/profiles/macos/packages.txt"
+mac() { env DOTFILES_PROFILE=auto PATH="$T/macbin:$PATH" "$D" "$@"; }
+check "macOS is detected" test "$(mac profile)" == "profile: macos"
+mac bootstrap >/dev/null 2>&1
+check "bootstrap installs with brew on macOS" grep -qx 'brew install stow fish' "$T/brew"
+check "bootstrap links the macOS profile" links_to "$C/fish/config.fish" "$T/repo/profiles/macos/fish/config.fish"
+
+if ! $MAC; then # Omarchy's bar and setup
+fresh
 # Stock bar: Bar.qml, widgets/W.qml, manifest.json; the profile's benjy.bar has bar.patch and its own manifest.
 S=$T/stock B=$R/omarchy/plugins/benjy.bar
 rm -rf "$S"
@@ -135,11 +184,14 @@ check "setup selects the stock bar" grep -qx 'omarchy bar reset' "$T/cmds"
 check "setup hides the stock bar (bar-off)" grep -qx 'omarchy toggle bar on' "$T/cmds"
 check "setup no longer selects benjy.bar" bash -c "! grep -q 'bar use' '$T/cmds'"
 unset DOTFILES_STOCK_BAR
+fi
 
 fresh
 # Fake package installers on PATH record what bootstrap asks for.
 mkdir -p "$T/bin"
 for c in omarchy-pkg-add omarchy-pkg-aur-add; do printf '#!/bin/sh\necho "%s $*" >>"%s"\n' "$c" "$T/pkgs" >"$T/bin/$c"; chmod +x "$T/bin/$c"; done
+printf '#!/bin/sh\necho Linux\n' >"$T/bin/uname"
+chmod +x "$T/bin/uname"
 rm -f "$T/pkgs"
 printf '# comment\nstow fish\naur:bibata-cursor-theme-bin\n' >"$R/packages.txt"
 PATH=$T/bin:$PATH "$D" bootstrap >/dev/null 2>&1
@@ -155,6 +207,17 @@ for p in "$REPO"/profiles/*/; do
   [[ -d $REPO/profiles/$p/nix ]] && continue # deployed by home-manager, not stow
   check "profile $p links cleanly (dry run)" env HOME="$T/dry-$p" DOTFILES_PROFILE="$p" "$SRC" link -n
 done
+if command -v fish >/dev/null; then
+  while IFS= read -r f; do
+    check "${f#"$REPO"/} parses" fish --no-config -n "$f"
+  done < <(find "$REPO/common/fish" "$REPO"/profiles/*/fish -name '*.fish' 2>/dev/null)
+else
+  echo "  skip  fish syntax (fish not installed)"
+fi
+if $MAC; then
+  echo "  skip  Omarchy and Waybar tests (Linux only)"
+  finish
+fi
 # Waybar scripts (common/waybar): peek.sh with a stub that logs signals, workspaces.sh render on fake hyprctl JSON.
 # config.jsonc maps USR1 to show and USR2 to hide, so the last signal is the bar's state.
 WB=$REPO/common/waybar/scripts
@@ -517,9 +580,4 @@ for t in "$REPO"/profiles/*/omarchy/plugins/*/test_*; do
   fi
 done
 
-if ((fails == 0)); then
-  echo "all passed"
-else
-  echo "$fails failed"
-  exit 1
-fi
+finish

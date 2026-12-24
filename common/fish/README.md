@@ -8,13 +8,15 @@
 | `conf.d/aliases.fish`       | `l`, `ll`, `la`; colored `grep`; `cp`/`mv`/`rm` ask before overwriting                                               |
 | `conf.d/abbreviations.fish` | Expand as you type: git (`gs`, `ga`, `gc`, ...), folders (`home`, `conf`, `proj`), bun (`buni`, `bund`, `bunb`, ...) |
 | `conf.d/theme.fish`         | Syntax colors                                                                                                        |
-| `conf.d/omarchy.fish`       | Omarchy's bash setup for fish: editor/browser, mise, starship, zoxide (`z`), fzf keys, eza `ls`                      |
 | `conf.d/extract.fish`       | `extract <file>`: unpack any archive format                                                                          |
 | `conf.d/mkcd.fish`          | `mkcd <dir>`: make a directory and enter it                                                                          |
-| `conf.d/paru.fish`          | `paru <query> <n>`: a trailing number limits the results                                                             |
 | `functions/y.fish`          | `y`: open Yazi and `cd` to where you quit it                                                                         |
 | `functions/br.fish`         | `br`: [broot](https://dystroy.org/broot/) launcher; a link to the one broot installs, so it needs broot              |
 | `completions/bun.fish`      | Bun completions                                                                                                      |
+
+Profiles add their own: [Omarchy](../../profiles/omarchy/README.md) sets up
+starship, zoxide, fzf, eza and mise in `conf.d/omarchy.fish`,
+[macOS](../../profiles/macos/README.md) zoxide, fzf and bat.
 
 `fish_variables` is rewritten by fish at runtime and not tracked.
 
@@ -48,9 +50,7 @@ Or copy just fish: `cp -rP ~/Projects/dotfiles/common/fish ~/.config/`. On NixOS
 None are required; each part of the config is skipped when its tool is
 missing. Install the ones you want:
 
-- **starship** (prompt), **zoxide** (`z`), **fzf** (`Ctrl+R` history search),
-  **eza** (`ls` with icons), **mise** (node, bun, ... versions) - all set up
-  by `conf.d/omarchy.fish`, and already there on Omarchy
+- **bat** for `cat` with colors
 - **yazi** for `y`, **broot** for `br`, **bun** for the bun abbreviations
 
 ### 4. Make fish your shell

@@ -21,6 +21,9 @@
 /.claude/*
 !/.claude/skills/
 
+# Finder
+.DS_Store
+
 # Rewritten by fish at runtime, and machine-specific
 common/fish/fish_variables
 

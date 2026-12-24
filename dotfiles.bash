@@ -2,15 +2,18 @@
 # dotfiles: link common/ and the active profile (profiles/<os>/) into ~/.config
 # with GNU stow.
 # git is the sync, history and undo. Run `./dotfiles.bash help`.
+# Everything outside the Omarchy and NixOS parts also runs on a stock Mac: keep
+# it to bash 3.2 (no mapfile) and BSD tools (no find -printf, readlink -m).
 set -euo pipefail
 
-ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}"
 HYPR="$CONFIG/hypr"
 PROFILE_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/dotfiles/profile"
 
 die() { echo "$*" >&2; exit 1; }
-short() { echo "${1/#$HOME/\~}"; }
+short() { if [[ $1 == "$HOME"/* ]]; then echo "~${1#"$HOME"}"; else echo "$1"; fi; }
+is_mac() { [[ $(uname -s) == Darwin ]]; }
 
 usage() {
   cat <<EOF
@@ -34,14 +37,15 @@ dotfiles: link common/ and profiles/<os>/ into ~/.config (one link per file, via
 EOF
 }
 
-# First profile folder that fits this machine: Omarchy, NixOS, then the distro.
+# First profile folder that fits this machine: macOS, Omarchy, NixOS, then the distro.
 detect_profile() {
   local c ids cands=()
+  if is_mac; then cands+=(macos); fi
   if [[ -d $CONFIG/omarchy ]]; then cands+=(omarchy); fi
   if [[ -e /etc/NIXOS ]]; then cands+=(nixos nix); fi
   # shellcheck source=/dev/null
   if [[ -r /etc/os-release ]]; then ids=$(. /etc/os-release; echo "${ID:-} ${ID_LIKE:-}"); read -ra ids <<<"$ids"; cands+=("${ids[@]}"); fi
-  for c in "${cands[@]}"; do
+  for c in ${cands[@]+"${cands[@]}"}; do
     if [[ -d $ROOT/profiles/$c ]]; then echo "$c"; return 0; fi
   done
 }
@@ -60,42 +64,79 @@ nix_managed() { [[ -n $PROFILE && -d $P/nix ]]; }
 
 # Two stow layers: common/ (shared by every profile), then profiles/<os>/.
 # A file in the profile replaces the same file in common/, which is skipped.
-STOW_IGNORE=(--ignore='README\.md' --ignore='fish_variables' --ignore='^packages\.txt')
+# With a common.txt, the profile takes only the common/ paths listed there.
+STOW_IGNORE=(--ignore='README\.md' --ignore='fish_variables' --ignore='\.DS_Store' --ignore='^packages\.txt' --ignore='^common\.txt')
 
-profile_files() { [[ -d $P ]] && (cd "$P" && find . \( -type f -o -type l \) -printf '%P\n'); }
+files_in() { # dir: every file and link in it, relative, minus Finder's litter
+  [[ -d $1 ]] || return 0
+  (cd "$1" && find . \( -type f -o -type l \) ! -name .DS_Store | sed 's|^\./||')
+}
+profile_files() { files_in "$P"; }
 
-common_ignores() { # profile files as stow --ignore args for common/
-  local f
-  # shellcheck disable=SC2001 # a regex escape; ${f//} cannot do a char class
-  while IFS= read -r f; do
-    printf -- "--ignore=^%s\n" "$(sed 's/[][\.*^$+?(){}|]/\\&/g' <<<"$f")"
-  done < <(profile_files)
+# Entries of a list file (packages.txt, common.txt): one or more per line, # comments.
+list_entries() { # file
+  local line w
+  while IFS= read -r line || [[ -n $line ]]; do
+    for w in ${line%%#*}; do echo "$w"; done
+  done <"$1"
 }
 
-# A common/ link for a file the profile now has would block the profile link.
-drop_overridden() {
+check_common_list() {
+  local w
+  [[ -f $P/common.txt ]] || return 0
+  while IFS= read -r w; do
+    [[ -e $ROOT/common/$w ]] || die "profiles/$PROFILE/common.txt lists '$w', but common/$w does not exist"
+  done < <(list_entries "$P/common.txt")
+}
+
+# What the profile leaves out of common/: files it has itself, and with a
+# common.txt everything that is not listed (whole folders, so none are left empty).
+common_skipped() {
+  local n w keep
+  profile_files
+  [[ -f $P/common.txt && -d $ROOT/common ]] || return 0
+  while IFS= read -r n; do
+    keep=false
+    while IFS= read -r w; do
+      w=${w%/}
+      # n is listed, inside a listed folder, or a folder on the way to a listed path
+      if [[ $n == "$w" || $n == "$w"/* || $w == "$n"/* ]]; then keep=true; break; fi
+    done < <(list_entries "$P/common.txt")
+    $keep || echo "$n"
+  done < <(cd "$ROOT/common" && find . -mindepth 1 | sed 's|^\./||')
+}
+
+common_ignores() { # common_skipped as stow --ignore args
+  common_skipped | sed -e 's/[][\.*^$+?(){}|]/\\&/g' -e 's/^/--ignore=^/'
+}
+
+# A link to a common/ file the profile now has would block the profile's link;
+# one to a file that left common.txt is no longer wanted.
+drop_skipped() {
   local f t
   while IFS= read -r f; do
     t=$CONFIG/$f
     if [[ -L $t && $(readlink -f "$t") == "$ROOT/common/$f" ]]; then rm -- "$t"; fi
-  done < <(profile_files)
+  done < <(common_skipped)
 }
 
 stow_profile() { # [-n|-D|--adopt] [-v]
   [[ -n $PROFILE ]] || die "no profile for this machine; set one: $0 profile NAME"
   nix_managed && die "profile '$PROFILE' is deployed by home-manager; run: $0 rebuild"
-  command -v stow >/dev/null || die "stow not found: sudo pacman -S stow"
+  command -v stow >/dev/null || die "stow not found; install it: $(if is_mac; then echo brew install stow; else echo sudo pacman -S stow; fi)"
+  check_common_list
   mkdir -p "$CONFIG"
-  local -a ign
-  mapfile -t ign < <(common_ignores)
+  local line
+  local -a ign=()
+  while IFS= read -r line; do ign+=("$line"); done < <(common_ignores)
   local s=(stow --no-folding "${STOW_IGNORE[@]}" -t "$CONFIG")
   if [[ " $* " == *" -D "* ]]; then
     "${s[@]}" "$@" -d "$ROOT/profiles" "$PROFILE"
     if [[ -d $ROOT/common ]]; then "${s[@]}" "$@" -d "$ROOT" common; fi
     return
   fi
-  if [[ " $* " != *" -n "* ]]; then drop_overridden; fi
-  if [[ -d $ROOT/common ]]; then "${s[@]}" "${ign[@]}" "$@" -d "$ROOT" common; fi
+  if [[ " $* " != *" -n "* ]]; then drop_skipped; fi
+  if [[ -d $ROOT/common ]]; then "${s[@]}" ${ign[@]+"${ign[@]}"} "$@" -d "$ROOT" common; fi
   "${s[@]}" "$@" -d "$ROOT/profiles" "$PROFILE"
 }
 
@@ -131,23 +172,32 @@ snapshot() {
   ((n)) && echo "to machines/$host/; commit to keep it" || echo "nothing to copy"
 }
 
+# Where a link points, even when that is gone: resolve the part that exists.
+link_target() {
+  local p rest=
+  p=$(readlink "$1")
+  [[ $p == /* ]] || p=$(dirname -- "$1")/$p
+  while [[ ! -d $p ]]; do rest=/$(basename -- "$p")$rest; p=$(dirname -- "$p"); done
+  echo "$(cd -- "$p" && pwd -P)$rest"
+}
+
 # Report broken links into the repo, repo files that are not linked, and
 # anything that would stop `link`. Exit 1 if there is something to fix.
 doctor() {
   local f t bad=0 out
   while IFS= read -r t; do
-    [[ $(readlink -m "$t") == "$ROOT"/* ]] || continue
+    [[ ! -e $t && $(link_target "$t") == "$ROOT"/* ]] || continue
     echo "broken link: $(short "$t")"
     bad=1
-  done < <(find "$CONFIG" -xtype l 2>/dev/null)
+  done < <(find "$CONFIG" -type l 2>/dev/null)
   nix_managed && { ((bad == 0)) && echo "ok (home-manager deploys this profile)"; return "$bad"; }
   while IFS= read -r f; do
-    case $f in */README.md | README.md | */fish_variables | */.gitignore | packages.txt) continue ;; esac # stow skips these
+    case $f in */README.md | README.md | */fish_variables | */.gitignore | packages.txt | common.txt) continue ;; esac # stow skips these
     if [[ -e $P/$f ]]; then t=$P/$f; else t=$ROOT/common/$f; fi
     [[ -L $CONFIG/$f && $(readlink -f "$CONFIG/$f") == "$(readlink -f "$t")" ]] && continue
     echo "not linked: $f"
     bad=1
-  done < <({ profile_files; [[ -d $ROOT/common ]] && (cd "$ROOT/common" && find . \( -type f -o -type l \) -printf '%P\n'); } | sort -u)
+  done < <({ profile_files; files_in "$ROOT/common" | grep -vxFf <(common_skipped); } | sort -u)
   if ! out=$(stow_profile -n 2>&1); then
     echo "link would fail:"
     echo "$out" | grep -v '^LINK\|^MKDIR\|^All operations'
@@ -157,18 +207,30 @@ doctor() {
   return "$bad"
 }
 
+# A fresh Homebrew is not on PATH until a shell config adds it.
+find_brew() {
+  local b
+  command -v brew >/dev/null && return
+  for b in /opt/homebrew/bin/brew /usr/local/bin/brew; do
+    if [[ -x $b ]]; then eval "$("$b" shellenv)"; return; fi
+  done
+  die "Homebrew not found; install it from https://brew.sh, then run this again"
+}
+
 # profiles/<os>/packages.txt: one or more names per line, "aur:name" for AUR
-# packages, # comments. Installed with Omarchy's helpers, pacman or apt.
+# packages, # comments. Installed with Homebrew, Omarchy's helpers, pacman or apt.
 install_packages() {
-  local list=$P/packages.txt line w
+  local list=$P/packages.txt w
   local -a repo=() aur=()
   [[ -f $list ]] || { echo "no packages.txt in profiles/$PROFILE; skipping packages"; return 0; }
-  while IFS= read -r line; do
-    for w in ${line%%#*}; do
-      if [[ $w == aur:* ]]; then aur+=("${w#aur:}"); else repo+=("$w"); fi
-    done
-  done <"$list"
-  if command -v omarchy-pkg-add >/dev/null; then
+  while IFS= read -r w; do
+    if [[ $w == aur:* ]]; then aur+=("${w#aur:}"); else repo+=("$w"); fi
+  done < <(list_entries "$list")
+  if is_mac; then
+    find_brew
+    # Only add what is missing; upgrading is `brew upgrade`.
+    if ((${#repo[@]})); then HOMEBREW_NO_INSTALL_UPGRADE=1 brew install "${repo[@]}"; fi
+  elif command -v omarchy-pkg-add >/dev/null; then
     if ((${#repo[@]})); then omarchy-pkg-add "${repo[@]}"; fi
     if ((${#aur[@]})); then omarchy-pkg-aur-add "${aur[@]}"; fi
   elif command -v pacman >/dev/null; then
@@ -224,7 +286,7 @@ bar_update() {
   [[ -f $src/bar.patch ]] || die "no $(short "$src")/bar.patch"
   [[ -f $BAR_STOCK/Bar.qml ]] || die "no stock bar at $(short "$BAR_STOCK")"
   tmp=$(mktemp -d)
-  cp -r "$BAR_STOCK"/. "$tmp"
+  cp -R "$BAR_STOCK"/. "$tmp"
   if ! patch -s -d "$tmp" -p1 -r - --no-backup-if-mismatch <"$src/bar.patch" >/dev/null; then
     rm -rf "$tmp"
     die "bar.patch no longer applies to the stock Bar.qml (Omarchy changed it); the live bar is unchanged.

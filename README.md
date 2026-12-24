@@ -34,19 +34,18 @@ The live file is the repo file, so an edit in `~/.config` is a change in this
 repo. Folders in `~/.config` stay real folders, so files you do not track stay
 untouched.
 
-| Command                  | What it does                                                          |
-| ------------------------ | --------------------------------------------------------------------- |
-| `bootstrap`              | New machine: packages, `link`, `setup`, `doctor`                      |
-| `link [-n]`              | Link `common/` and the profile (`-n`: dry run)                        |
-| `adopt`                  | First run: move existing `~/.config` files into the repo, then link   |
-| `unlink`                 | Remove the links                                                      |
-| `track PATH..`           | Move a `~/.config` file into the profile and link it back             |
-| `doctor`                 | Broken links, unlinked repo files, link conflicts                     |
-| `snapshot`               | Back up per-machine files (`shell.json`...) to `machines/<host>/`     |
-| `setup`, `uninstall`     | Omarchy: add or remove the Hyprland hook; `setup` hides Omarchy's bar |
-| `bar-update`, `bar-save` | Omarchy: rebuild the old `benjy.bar` (rollback), or save its edits    |
-| `rebuild [-n]`           | NixOS: rebuild from this repo's flake                                 |
-| `profile [NAME\|auto]`   | Show or set this machine's profile                                    |
+| Command                | What it does                                                          |
+| ---------------------- | --------------------------------------------------------------------- |
+| `bootstrap`            | New machine: packages, `link`, `setup`, `doctor`                      |
+| `link [-n]`            | Link `common/` and the profile (`-n`: dry run)                        |
+| `adopt`                | First run: move existing `~/.config` files into the repo, then link   |
+| `unlink`               | Remove the links                                                      |
+| `track PATH..`         | Move a `~/.config` file into the profile and link it back             |
+| `doctor`               | Broken links, unlinked repo files, link conflicts                     |
+| `snapshot`             | Back up per-machine files (`shell.json`...) to `machines/<host>/`     |
+| `setup`, `uninstall`   | Omarchy: add or remove the Hyprland hook; `setup` hides Omarchy's bar |
+| `rebuild [-n]`         | NixOS: rebuild from this repo's flake                                 |
+| `profile [NAME\|auto]` | Show or set this machine's profile                                    |
 
 Full guide: [docs/usage.md](docs/usage.md). Tests: `./tests.bash` (CI runs it too).
 
@@ -62,8 +61,7 @@ Add a new folder to the whitelist before committing it.
 
 The dotfiles are MIT-licensed, © Benjy0812; see [LICENSE](LICENSE).
 
-The bar code is based on [Omarchy](https://github.com/basecamp/omarchy) and also
-falls under Omarchy's MIT licence, © David Heinemeier Hansson. That covers the
-old `benjy.bar` plugin with its `bar.patch`, and the Waybar popups in
-`common/waybar/popup/`. [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES) lists them
-and has Omarchy's licence text.
+The Waybar popups in `common/waybar/popup/` are based on
+[Omarchy](https://github.com/basecamp/omarchy) and also fall under its MIT
+licence, © David Heinemeier Hansson. [THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES)
+has the text.

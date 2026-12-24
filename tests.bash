@@ -88,6 +88,20 @@ echo mine >"$R/kitty/kitty.conf"
 check "a new profile file takes over a linked common one" links_to "$C/kitty/kitty.conf" "$R/kitty/kitty.conf"
 
 fresh
+"$D" link >/dev/null
+mkdir -p "$R/git"
+mv "$K/git/config" "$R/git/config"
+ln -s "$T/elsewhere" "$C/other"
+ln -s ../../../repo/common/gone "$C/kitty/gone"
+before=$(find "$HOME" | sort)
+"$D" link -n >/dev/null 2>&1 || true
+check "link -n leaves broken links alone" test "$before" == "$(find "$HOME" | sort)"
+"$D" link >/dev/null 2>&1
+check "a file moved from common/ to the profile links again" links_to "$C/git/config" "$R/git/config"
+check "link removes a broken link into the repo" test ! -L "$C/kitty/gone"
+check "link keeps a broken link that points elsewhere" test -L "$C/other"
+
+fresh
 mkdir -p "$C/omarchy"
 echo '{"bar":1}' >"$C/omarchy/shell.json"
 DOTFILES_HOST=box "$D" snapshot >/dev/null
@@ -144,46 +158,19 @@ mac bootstrap >/dev/null 2>&1
 check "bootstrap installs with brew on macOS" grep -qx 'brew install stow fish' "$T/brew"
 check "bootstrap links the macOS profile" links_to "$C/fish/config.fish" "$T/repo/profiles/macos/fish/config.fish"
 
-if ! $MAC; then # Omarchy's bar and setup
-fresh
-# Stock bar: Bar.qml, widgets/W.qml, manifest.json; the profile's benjy.bar has bar.patch and its own manifest.
-S=$T/stock B=$R/omarchy/plugins/benjy.bar
-rm -rf "$S"
-mkdir -p "$S/widgets" "$B"
-printf 'one\ntwo\n' >"$S/Bar.qml"
-echo w >"$S/widgets/W.qml"
-echo stock >"$S/manifest.json"
-echo mine >"$B/manifest.json"
-printf -- '--- a/Bar.qml\n+++ b/Bar.qml\n@@ -1,2 +1,2 @@\n one\n-two\n+TWO\n' >"$B/bar.patch"
-export DOTFILES_STOCK_BAR=$S
-"$D" link >/dev/null
-"$D" bar-update >/dev/null 2>&1
-L=$C/omarchy/plugins/benjy.bar
-check "bar-update writes the patched Bar.qml" test "$(cat "$L/Bar.qml" 2>/dev/null)" == "$(printf 'one\nTWO')"
-check "bar-update copies the stock widgets as real files" test -f "$L/widgets/W.qml" -a ! -L "$L/widgets/W.qml"
-check "bar-update keeps our manifest link" links_to "$L/manifest.json" "$B/manifest.json"
-check "bar-update leaves the repo free of stock files" test ! -e "$B/Bar.qml"
-printf 'changed\nupstream\n' >"$S/Bar.qml"
-check "bar-update fails when the patch no longer applies" bash -c "! '$D' bar-update"
-check "a failed bar-update keeps the working bar" test "$(cat "$L/Bar.qml")" == "$(printf 'one\nTWO')"
-printf 'one\ntwo\n' >"$S/Bar.qml"
-"$D" bar-update >/dev/null 2>&1
-echo three >>"$L/Bar.qml"
-"$D" bar-save >/dev/null
-check "bar-save turns live edits into bar.patch" grep -q '^+three' "$B/bar.patch"
-# Fake omarchy and hyprctl record what setup runs.
-"$D" bar-update >/dev/null 2>&1 # back to a patch the stock bar takes
-mkdir -p "$T/bin"
-for c in omarchy hyprctl; do printf '#!/bin/sh\necho "%s $*" >>"%s"\n' "$c" "$T/cmds" >"$T/bin/$c"; chmod +x "$T/bin/$c"; done
-rm -f "$T/cmds"
-echo custom >"$R/hypr/custom.lua"
-echo stock >"$C/hypr/hyprland.lua"
-PATH=$T/bin:$PATH "$D" setup >/dev/null 2>&1
-check "setup still builds benjy.bar for rollback" test -f "$L/Bar.qml"
-check "setup selects the stock bar" grep -qx 'omarchy bar reset' "$T/cmds"
-check "setup hides the stock bar (bar-off)" grep -qx 'omarchy toggle bar on' "$T/cmds"
-check "setup no longer selects benjy.bar" bash -c "! grep -q 'bar use' '$T/cmds'"
-unset DOTFILES_STOCK_BAR
+if ! $MAC; then # Omarchy's setup (GNU sed)
+  fresh
+  # Fake omarchy and hyprctl record what setup runs.
+  mkdir -p "$T/bin" "$R/omarchy/plugins"
+  for c in omarchy hyprctl; do printf '#!/bin/sh\necho "%s $*" >>"%s"\n' "$c" "$T/cmds" >"$T/bin/$c"; chmod +x "$T/bin/$c"; done
+  rm -f "$T/cmds"
+  echo custom >"$R/hypr/custom.lua"
+  echo stock >"$C/hypr/hyprland.lua"
+  "$D" link >/dev/null
+  PATH=$T/bin:$PATH "$D" setup >/dev/null 2>&1
+  check "setup loads custom.lua from hyprland.lua" grep -q '^dofile(.*/hypr/custom.lua")$' "$C/hypr/hyprland.lua"
+  check "setup selects the stock bar" grep -qx 'omarchy bar reset' "$T/cmds"
+  check "setup hides the stock bar (bar-off)" grep -qx 'omarchy toggle bar on' "$T/cmds"
 fi
 
 fresh

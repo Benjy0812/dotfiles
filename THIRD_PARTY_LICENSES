@@ -2,13 +2,9 @@ Third-party licences
 
 Omarchy (https://github.com/basecamp/omarchy)
 
-The bar code in this repository is based on Omarchy. These parts are covered
-by Omarchy's MIT licence below, in addition to this repository's LICENSE:
+Part of the bar code in this repository is based on Omarchy. It is covered by
+Omarchy's MIT licence below, in addition to this repository's LICENSE:
 
-- profiles/omarchy/omarchy/plugins/benjy.bar/ (benjy.bar, a clone of
-  Omarchy's omarchy.bar), including bar.patch, a patch to Omarchy's Bar.qml.
-  The Bar.qml and widgets that `./dotfiles.bash bar-update` generates from
-  the stock Omarchy bar are not tracked here.
 - common/waybar/popup/ (shell.qml, VolumeSlider.qml): the Waybar popups that
   follow Omarchy's Tailscale, network, Bluetooth and audio panels.
 

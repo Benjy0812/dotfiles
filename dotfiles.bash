@@ -27,9 +27,7 @@ dotfiles: link common/ and profiles/<os>/ into ~/.config (one link per file, via
   track PATH..    move a ~/.config file into the profile and link it back
   doctor          report broken links, unlinked repo files and link conflicts
   snapshot        copy per-machine files (shell.json...) to machines/<host>/
-  setup           Omarchy: load custom.lua from hyprland.lua, build benjy.bar (after link)
-  bar-update      Omarchy: rebuild benjy.bar from the stock bar + bar.patch
-  bar-save        Omarchy: save edits to the live benjy.bar Bar.qml as bar.patch
+  setup           Omarchy: load custom.lua from hyprland.lua, hide Omarchy's bar (after link)
   uninstall       Omarchy: remove those hooks
   rebuild [-n]    NixOS: nixos-rebuild switch for this repo's flake (-n: dry-build)
   profile [NAME|auto]  show or set this machine's profile
@@ -135,7 +133,7 @@ stow_profile() { # [-n|-D|--adopt] [-v]
     if [[ -d $ROOT/common ]]; then "${s[@]}" "$@" -d "$ROOT" common; fi
     return
   fi
-  if [[ " $* " != *" -n "* ]]; then drop_skipped; fi
+  if [[ " $* " != *" -n "* ]]; then drop_dead; drop_skipped; fi
   if [[ -d $ROOT/common ]]; then "${s[@]}" ${ign[@]+"${ign[@]}"} "$@" -d "$ROOT" common; fi
   "${s[@]}" "$@" -d "$ROOT/profiles" "$PROFILE"
 }
@@ -172,6 +170,23 @@ snapshot() {
   ((n)) && echo "to machines/$host/; commit to keep it" || echo "nothing to copy"
 }
 
+dead_links() { # broken links in ~/.config that point into this repo
+  local t
+  while IFS= read -r t; do
+    if [[ ! -e $t && $(link_target "$t") == "$ROOT"/* ]]; then echo "$t"; fi
+  done < <(find "$CONFIG" -type l 2>/dev/null)
+}
+
+# A file that moved or left the repo leaves its old link behind, which stow
+# can refuse to replace.
+drop_dead() {
+  local t
+  while IFS= read -r t; do
+    rm -- "$t"
+    echo "removed broken link $(short "$t")"
+  done < <(dead_links)
+}
+
 # Where a link points, even when that is gone: resolve the part that exists.
 link_target() {
   local p rest=
@@ -186,10 +201,9 @@ link_target() {
 doctor() {
   local f t bad=0 out
   while IFS= read -r t; do
-    [[ ! -e $t && $(link_target "$t") == "$ROOT"/* ]] || continue
     echo "broken link: $(short "$t")"
     bad=1
-  done < <(find "$CONFIG" -type l 2>/dev/null)
+  done < <(dead_links)
   nix_managed && { ((bad == 0)) && echo "ok (home-manager deploys this profile)"; return "$bad"; }
   while IFS= read -r f; do
     case $f in */README.md | README.md | */fish_variables | */.gitignore | packages.txt | common.txt) continue ;; esac # stow skips these
@@ -276,45 +290,11 @@ remove_hook() { # file id
   echo "  removed old autostart hook $2"
 }
 
-# benjy.bar is Omarchy's bar plus our edits. The repo keeps only the edits
-# (bar.patch) and our own files; bar-update rebuilds the rest from the stock bar
-# into ~/.config as real files, so an Omarchy update to the bar is one command.
-BAR_STOCK=${DOTFILES_STOCK_BAR:-/usr/share/omarchy/shell/plugins/bar}
-
-bar_update() {
-  local src=$P/omarchy/plugins/benjy.bar dest=$CONFIG/omarchy/plugins/benjy.bar tmp f
-  [[ -f $src/bar.patch ]] || die "no $(short "$src")/bar.patch"
-  [[ -f $BAR_STOCK/Bar.qml ]] || die "no stock bar at $(short "$BAR_STOCK")"
-  tmp=$(mktemp -d)
-  cp -R "$BAR_STOCK"/. "$tmp"
-  if ! patch -s -d "$tmp" -p1 -r - --no-backup-if-mismatch <"$src/bar.patch" >/dev/null; then
-    rm -rf "$tmp"
-    die "bar.patch no longer applies to the stock Bar.qml (Omarchy changed it); the live bar is unchanged.
-Redo the edits marked 'benjy' in $(short "$dest/Bar.qml") on a fresh copy of $(short "$BAR_STOCK/Bar.qml"), then: $0 bar-save"
-  fi
-  while IFS= read -r f; do
-    [[ -e $src/$f ]] && continue # ours (manifest, README, AutoHide...) stays linked
-    mkdir -p "$(dirname -- "$dest/$f")"
-    rm -f -- "$dest/$f" # never write through a link into the repo
-    cp -- "$tmp/$f" "$dest/$f"
-  done < <(cd "$tmp" && find . -type f -printf '%P\n')
-  rm -rf "$tmp"
-  echo "benjy.bar rebuilt from $(short "$BAR_STOCK") + bar.patch"
-}
-
-# Save edits made to the live Bar.qml as the new bar.patch.
-bar_save() {
-  local src=$P/omarchy/plugins/benjy.bar dest=$CONFIG/omarchy/plugins/benjy.bar
-  [[ -f $dest/Bar.qml ]] || die "no $(short "$dest/Bar.qml"); run: $0 bar-update"
-  diff -u --label a/Bar.qml --label b/Bar.qml "$BAR_STOCK/Bar.qml" "$dest/Bar.qml" >"$src/bar.patch" || true
-  echo "saved $(short "$src/bar.patch"); commit it"
-}
-
 omarchy_reload() {
   hyprctl reload >/dev/null 2>&1 && hyprctl configerrors || true
 }
 
-# Load custom.lua from hyprland.lua and build benjy.bar. Safe to run again,
+# Load custom.lua from hyprland.lua and hide Omarchy's own bar. Safe to run again,
 # e.g. after `omarchy refresh hyprland`.
 omarchy_setup() {
   local hl=$HYPR/hyprland.lua f
@@ -331,12 +311,9 @@ omarchy_setup() {
   echo "dofile(\"$P/hypr/custom.lua\")" >>"$hl"
   echo "  hook    custom.lua loads from hyprland.lua"
   while read -r f; do remove_hook "$HYPR/autostart.lua" "$f"; done < <(omarchy_plugins)
-  if [[ -f $P/omarchy/plugins/benjy.bar/bar.patch ]]; then
-    bar_update # kept built so switching back is one command
-    # Waybar (common/waybar) is the bar: Omarchy's stock bar with bar-off stays hidden.
-    omarchy bar reset
-    omarchy toggle bar on
-  fi
+  # Waybar (common/waybar) is the bar: Omarchy's stock bar with bar-off stays hidden.
+  omarchy bar reset
+  omarchy toggle bar on
   omarchy_reload
 }
 
@@ -406,8 +383,6 @@ case $cmd in
   bootstrap) bootstrap ;;
   doctor) doctor ;;
   snapshot) snapshot ;;
-  bar-update) bar_update ;;
-  bar-save) bar_save ;;
   setup) omarchy_setup ;;
   uninstall) omarchy_uninstall ;;
   rebuild) rebuild "$@" ;;

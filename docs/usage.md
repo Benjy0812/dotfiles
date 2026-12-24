@@ -46,7 +46,8 @@ profile. `common/kitty/kitty.conf` becomes the link `~/.config/kitty/kitty.conf`
 - **The repo is the live copy.** Editing a file in `~/.config` edits the repo, and
   git does the rest: history, sync between machines, backups and undo.
 - **Stow never overwrites.** If a real file is in the way, `link` stops and names
-  it. Use `adopt` (once) or `track` to bring it into the repo.
+  it. Use `adopt` (once) or `track` to bring it into the repo. Only broken links
+  into this repo are removed, such as those of a file that moved.
 - **Never linked:** `README.md` and `.DS_Store` at any depth, `fish_variables`, a
   profile's `packages.txt` and `common.txt`.
 - **Per-machine files** that apps rewrite (`omarchy/shell.json`,
@@ -80,10 +81,8 @@ anyway), add only what differs, then `link -n` to preview and `link`.
 | `track PATH..`         | Move files or folders from `~/.config` into the profile and link them back. PATH is relative to `~/.config` or absolute under it. Commit afterwards.               |
 | `doctor`               | Report broken links into the repo, repo files that are not linked, and anything that would stop `link`. Exits 1 if something needs fixing.                         |
 | `snapshot`             | Copy per-machine files to `machines/<host>/`. Commit to keep them.                                                                                                 |
-| `setup`                | Omarchy: load `custom.lua` from `hyprland.lua`, hide Omarchy's bar (Waybar replaces it) and build `benjy.bar` for rollback. Run after `link`; safe to repeat.      |
+| `setup`                | Omarchy: load `custom.lua` from `hyprland.lua`, and hide Omarchy's bar (Waybar replaces it). Run after `link`; safe to repeat.                                     |
 | `uninstall`            | Omarchy: remove that hook. The links stay until `unlink`.                                                                                                          |
-| `bar-update`           | Omarchy: rebuild the old `benjy.bar` (kept for rollback) from the stock bar plus `bar.patch`. Stops, leaving the live bar alone, if the patch no longer applies.   |
-| `bar-save`             | Omarchy: save edits to the live `benjy.bar/Bar.qml` as `bar.patch`.                                                                                                |
 | `rebuild [-n]`         | NixOS: `nixos-rebuild switch` for this repo's flake (`-n`: dry-build).                                                                                             |
 | `profile [NAME\|auto]` | Show the active profile, or save a choice for this machine.                                                                                                        |
 
@@ -113,9 +112,6 @@ only profiles that exist can match). `profile auto` goes back to detection.
 - The bar is Waybar ([common/waybar](../common/waybar/README.md)), started by
   `custom.lua`. `setup` hides Omarchy's own bar (`omarchy bar reset`, then
   `omarchy toggle bar on`).
-- `benjy.bar` is the old bar, kept for rollback. It keeps only its own files and
-  `bar.patch` in the repo; `setup` and `bar-update` build the rest from
-  Omarchy's bar. After an Omarchy update, run `bar-update`.
 - More in [profiles/omarchy/README.md](../profiles/omarchy/README.md).
 
 ## NixOS
@@ -135,18 +131,17 @@ straight from this repo and home-manager links them into `~/.config`.
 
 ## Environment variables
 
-| Variable             | Meaning                                                            |
-| -------------------- | ------------------------------------------------------------------ |
-| `DOTFILES_PROFILE`   | Force a profile (or `auto`) for one run.                           |
-| `DOTFILES_NIX_HOST`  | Flake host for `rebuild`.                                          |
-| `DOTFILES_HOST`      | Host name for `snapshot` instead of `hostname`.                    |
-| `DOTFILES_STOCK_BAR` | Stock bar for `bar-update` (tests).                                |
-| `XDG_CONFIG_HOME`    | Link target instead of `~/.config`.                                |
-| `XDG_STATE_HOME`     | Where the saved profile choice lives, instead of `~/.local/state`. |
+| Variable            | Meaning                                                            |
+| ------------------- | ------------------------------------------------------------------ |
+| `DOTFILES_PROFILE`  | Force a profile (or `auto`) for one run.                           |
+| `DOTFILES_NIX_HOST` | Flake host for `rebuild`.                                          |
+| `DOTFILES_HOST`     | Host name for `snapshot` instead of `hostname`.                    |
+| `XDG_CONFIG_HOME`   | Link target instead of `~/.config`.                                |
+| `XDG_STATE_HOME`    | Where the saved profile choice lives, instead of `~/.local/state`. |
 
 ## Requirements
 
-`bash`, `git`, GNU `stow`, `patch`. On macOS the stock bash 3.2 is enough;
+`bash`, `git`, GNU `stow`. On macOS the stock bash 3.2 is enough;
 `bootstrap` gets `stow` from Homebrew. `hyprctl` for Omarchy `setup`;
 `nixos-rebuild` for `rebuild`; `lua` and `node` for the plugin tests.
 
@@ -162,5 +157,4 @@ straight from this repo and home-manager links them into `~/.config`.
   link to an absolute path; stow refuses those. Replace it with the real file.
 - **An app replaced a link with a real file:** some apps save by writing a new
   file. `doctor` lists it as not linked; run `adopt`, then `git diff`.
-- **The bar disappeared after an Omarchy update:** `./dotfiles.bash bar-update`.
 - **Hyprland errors after `setup`:** `hyprctl configerrors`; `uninstall` removes the hook.

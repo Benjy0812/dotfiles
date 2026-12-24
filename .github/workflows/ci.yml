@@ -21,6 +21,23 @@ jobs:
       - name: prettier
         run: npx --yes prettier@3.3.3 --check .
 
+  # The stock bash 3.2 and BSD tools, as on a new Mac.
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: tests
+        run: |
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install stow fish
+          mkdir "$RUNNER_TEMP/bin" && ln -s /bin/bash "$RUNNER_TEMP/bin/bash"
+          PATH="$RUNNER_TEMP/bin:$PATH" ./tests.bash
+      - name: bootstrap and start fish
+        run: |
+          rm -rf ~/.config/fish
+          PATH="$RUNNER_TEMP/bin:$PATH" ./dotfiles.bash bootstrap
+          ./dotfiles.bash doctor
+          env -i HOME="$HOME" TERM=xterm "$(command -v fish)" -lic 'type -q z zi mkcd extract bat; and bind ç'
+
   secrets:
     runs-on: ubuntu-latest
     steps:

@@ -1,0 +1,7 @@
+# Installed with Homebrew by ./dotfiles.bash bootstrap.
+# One or more names per line.
+stow               # dotfiles.bash
+fish               # shell
+zoxide fzf         # z, zi, Ctrl+R / Ctrl+T / Option+C
+bat                # cat, colored man pages
+shellcheck         # linting dotfiles.bash and tests.bash

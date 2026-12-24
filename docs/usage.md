@@ -11,9 +11,10 @@ tests.bash             every test: dotfiles.bash in a temp HOME, profile dry run
 flake.nix, flake.lock  NixOS flake (system + home-manager), reads common/ and profiles/nixos/
 common/                app configs every profile links (terminals, fish, git, nvim, yazi, zed)
 profiles/
-  <os>/                what only that OS links or overrides (omarchy, nixos, ubuntu...)
+  <os>/                what only that OS links or overrides (omarchy, nixos, macos...)
     <folder>/          one app or area, linked into ~/.config/<folder>/
     packages.txt       packages `bootstrap` installs (never linked)
+    common.txt         optional: the only common/ paths this OS links (never linked)
     README.md          notes for that OS (never linked)
 machines/<host>/       snapshots of per-machine files (`snapshot`), not linked
 docs/                  this guide
@@ -26,6 +27,7 @@ fixes/                 documented local patches for upstream bugs
 | `common/`           | Terminals (alacritty, kitty, foot, ghostty), fish, nvim, yazi, zed, git | [README](../common/README.md)             |
 | `profiles/omarchy/` | Omarchy (Hyprland): `hypr/custom.lua`, per-host monitors, shell plugins | [README](../profiles/omarchy/README.md)   |
 | `profiles/nixos/`   | NixOS: MangoWM + Noctalia, and `nix/` (system, home-manager)            | [README](../profiles/nixos/nix/README.md) |
+| `profiles/macos/`   | macOS: fish, and the few `common/` files in its `common.txt`            | [README](../profiles/macos/README.md)     |
 | `fixes/`            | Patches applied outside package management, each with revert and verify | [README](../fixes/README.md)              |
 
 ## How it works
@@ -36,14 +38,17 @@ profile. `common/kitty/kitty.conf` becomes the link `~/.config/kitty/kitty.conf`
 - **The profile wins.** A file in `profiles/<os>/` with the same path as one in
   `common/` replaces it (Omarchy's LazyVim `nvim/init.lua` replaces the plain
   one). Everything else in `common/` is linked next to the profile's files.
+- **`common.txt` narrows it.** A profile with this file links only the `common/`
+  files and folders listed in it (macOS skips the Linux desktop configs that way).
+  Without it, all of `common/` is linked.
 - **One link per file.** Folders in `~/.config` stay real folders, so files the
   repo does not track (Omarchy's own files in `~/.config/hypr/`, app state) stay untouched.
 - **The repo is the live copy.** Editing a file in `~/.config` edits the repo, and
   git does the rest: history, sync between machines, backups and undo.
 - **Stow never overwrites.** If a real file is in the way, `link` stops and names
   it. Use `adopt` (once) or `track` to bring it into the repo.
-- **Never linked:** `README.md` at any depth, `fish_variables`, a profile's
-  `packages.txt`.
+- **Never linked:** `README.md` and `.DS_Store` at any depth, `fish_variables`, a
+  profile's `packages.txt` and `common.txt`.
 - **Per-machine files** that apps rewrite (`omarchy/shell.json`,
   `hypr/bindings.lua`, `hypr/monitors.lua`) stay real files; `snapshot` backs
   them up to `machines/<host>/`.
@@ -95,7 +100,7 @@ On a profile with a `nix/` folder, `link`, `adopt` and `unlink` refuse and point
 ## Profiles
 
 The active profile is, in order: `DOTFILES_PROFILE`, the choice saved by
-`profile NAME` (`~/.local/state/dotfiles/profile`), then detection (Omarchy if
+`profile NAME` (`~/.local/state/dotfiles/profile`), then detection (macOS, Omarchy if
 `~/.config/omarchy` exists, NixOS, then `ID`/`ID_LIKE` from `/etc/os-release`;
 only profiles that exist can match). `profile auto` goes back to detection.
 
@@ -141,12 +146,13 @@ straight from this repo and home-manager links them into `~/.config`.
 
 ## Requirements
 
-`bash`, `git`, GNU `stow`, `patch`. `hyprctl` for Omarchy `setup`;
+`bash`, `git`, GNU `stow`, `patch`. On macOS the stock bash 3.2 is enough;
+`bootstrap` gets `stow` from Homebrew. `hyprctl` for Omarchy `setup`;
 `nixos-rebuild` for `rebuild`; `lua` and `node` for the plugin tests.
 
 ## Troubleshooting
 
-- **"stow not found":** `sudo pacman -S stow` (or `bootstrap`).
+- **"stow not found":** `sudo pacman -S stow`, on macOS `brew install stow` (or `bootstrap`).
 - **"no profile for this machine":** run `./dotfiles.bash profile NAME`, or make
   the profile folder.
 - **`link` stops with "existing target is neither a link nor a directory":** a

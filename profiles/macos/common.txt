@@ -1,0 +1,4 @@
+# The common/ files and folders this profile links; without this file, all of them.
+fish/conf.d/extract.fish
+fish/conf.d/mkcd.fish
+fish/conf.d/theme.fish

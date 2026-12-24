@@ -229,7 +229,7 @@ if command -v jq >/dev/null; then
     # peek.sh's own fullscreen check: a show over a game must not signal the bar.
     mango_shows() {
       rm -f "$T/mango/sig"
-      mango env XDG_RUNTIME_DIR="$T/mango/run" WAYBAR_PEEK_SIGNAL="echo >>'$T/mango/sig'" WAYBAR_PEEK_MAX=0 "$WB/peek.sh" show
+      mango env XDG_RUNTIME_DIR="$T/mango/run" WAYBAR_PEEK_SIGNAL="echo >>'$T/mango/sig'" WAYBAR_PEEK_MAX=1 "$WB/peek.sh" show
       grep -q USR1 "$T/mango/sig" 2>/dev/null
     }
     mango_hides() { ! mango_shows; }
